@@ -245,6 +245,14 @@ input {
   border: 0.22em solid var(--ink);
   box-shadow: 0.3em 0.4em 0 rgba(0, 0, 0, 0.35);
   cursor: pointer;
+  /* slightly see-through, so the room stays visible behind; solid again when pointed at or used */
+  opacity: 0.82;
+  transition: opacity 0.15s;
+}
+
+.bubble:hover,
+.bubble:focus-within {
+  opacity: 1;
 }
 
 .bubble p {
