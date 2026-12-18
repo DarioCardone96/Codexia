@@ -24,9 +24,16 @@ services:
       LLM_PROVIDER: ${LLM_PROVIDER:-mock}
       OLLAMA_BASE_URL: http://ollama:11434
       OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5-coder:3b}
+      SANDBOX_IMAGE: codexia-sandbox:latest
+    volumes:
+      # Lets the backend ask Docker to start the sandbox containers.
+      # Known trade-off of the prototype: whoever controls this socket controls Docker.
+      - /var/run/docker.sock:/var/run/docker.sock
     depends_on:
       db:
         condition: service_healthy
+      sandbox:
+        condition: service_completed_successfully
     ports:
       - "8000:8000"
 
