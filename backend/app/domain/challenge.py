@@ -69,9 +69,9 @@ class FunctionChallenge(ChallengeSpec):
 
 class ListChallenge(ChallengeSpec):
     def topic_violations(self) -> list[str]:
-        if self._solution_uses((ast.List, ast.ListComp, ast.Subscript)):
+        if self._solution_uses((ast.List, ast.ListComp, ast.Subscript, ast.For)):
             return []
-        return ["the reference solution does not build or index a list"]
+        return ["the reference solution does not scan, index or build a list"]
 
 
 @dataclass(frozen=True)

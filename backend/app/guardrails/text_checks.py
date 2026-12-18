@@ -59,7 +59,7 @@ class TextSafetyCheck(Check):
 
 
 class TextPedagogyCheck(Check):
-    """4. Pedagogy: readable length and no ready-made code (the learner must write it)."""
+    """4. Pedagogy: readable length and no ready-made solution (the learner must write it)."""
 
     name = "pedagogy"
 
@@ -72,8 +72,9 @@ class TextPedagogyCheck(Check):
         problems = []
         if not self._min_length <= len(candidate.text) <= self._max_length:
             problems.append(f"the text must be between {self._min_length} and {self._max_length} characters (it is {len(candidate.text)})")
-        if "```" in candidate.text or "def " in candidate.text:
-            problems.append("the text must not contain code blocks or function definitions")
+        # Quoting a single line (for example to point at a missing colon) is fine; a whole function is not.
+        if "```" in candidate.text or ("def " in candidate.text and "return" in candidate.text):
+            problems.append("the text must not contain code blocks or complete functions")
         return problems
 
 

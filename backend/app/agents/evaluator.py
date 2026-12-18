@@ -55,7 +55,7 @@ class EvaluatorAgent(Agent[FeedbackContext, str]):
             "addressing the student with 'tu', in 2 to 4 sentences.\n"
             "If the outcome is 'failed': say what goes wrong and why, and point to what to look at, WITHOUT writing "
             "the corrected code. If it is 'passed': say what the student did well and add one short tip.\n"
-            "Never write code blocks or function definitions."
+            "Never write code blocks or whole functions; you may quote a few words of the student's code."
         )
 
     def prompt(self, context: FeedbackContext) -> str:

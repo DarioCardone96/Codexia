@@ -72,7 +72,10 @@ class VariablesChallengeCreator(ChallengeCreator):
 
 class ConditionalChallengeCreator(ChallengeCreator):
     objective_id = "conditionals"
-    guidance = "The solution must choose between cases with if / elif / else and comparison operators. No loops."
+    guidance = (
+        "The reference_solution MUST contain an `if` statement (with elif / else when needed) and comparison operators. "
+        "Do not return a boolean expression directly: write the if explicitly. No loops."
+    )
 
     def create_challenge(self, **fields) -> ChallengeSpec:
         return ConditionalChallenge(**fields)
@@ -80,7 +83,10 @@ class ConditionalChallengeCreator(ChallengeCreator):
 
 class LoopChallengeCreator(ChallengeCreator):
     objective_id = "loops"
-    guidance = "The solution must repeat an operation with a for or while loop, accumulating a result (a sum, a count, a text)."
+    guidance = (
+        "The reference_solution MUST contain a `for` or a `while` statement that accumulates a result (a sum, a count, a text). "
+        "Do not use sum(), comprehensions, recursion or formulas instead of the loop."
+    )
 
     def create_challenge(self, **fields) -> ChallengeSpec:
         return LoopChallenge(**fields)
@@ -96,7 +102,7 @@ class FunctionChallengeCreator(ChallengeCreator):
 
 class ListChallengeCreator(ChallengeCreator):
     objective_id = "lists"
-    guidance = "The solution must work on a list: scan it, filter it, index it or build a new list."
+    guidance = "The function receives a list. The reference_solution MUST scan it with a for loop, index it or build a new list."
 
     def create_challenge(self, **fields) -> ChallengeSpec:
         return ListChallenge(**fields)
