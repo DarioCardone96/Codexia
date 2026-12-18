@@ -1,0 +1,21 @@
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  background: #14121f;
+  color: #ece9f5;
+}
+
+main {
+  max-width: 40rem;
+  margin: 4rem auto;
+  padding: 0 1.5rem;
+  line-height: 1.6;
+}
+
+.good {
+  color: #7ddc9a;
+}
+
+.bad {
+  color: #ff8f8f;
+}
