@@ -1,6 +1,8 @@
 import { FormEvent, useEffect, useState } from "react";
 import { ApiError, Session, api } from "./api";
 import Game from "./Game";
+import HeroPicker, { guessLook, loadLook, saveLook } from "./HeroPicker";
+import { HeroLook } from "./TowerRoom";
 
 const SAVED_SESSION_KEY = "codexia.sessionId";
 
@@ -9,6 +11,8 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState("");
+  const [look, setLook] = useState<HeroLook>(loadLook);
+  const [lookChosen, setLookChosen] = useState(false); // true once the player picked the hero by hand
 
   // On load, resume the game saved in this browser, if any.
   useEffect(() => {
@@ -35,6 +39,7 @@ export default function App() {
     try {
       const created = await api.startSession(name.trim());
       localStorage.setItem(SAVED_SESSION_KEY, created.id);
+      saveLook(look);
       setSession(created);
     } catch {
       setError("Non è stato possibile iniziare la partita. Riprova tra poco.");
@@ -47,9 +52,10 @@ export default function App() {
     localStorage.removeItem(SAVED_SESSION_KEY);
     setSession(null);
     setName("");
+    setLookChosen(false);
   }
 
-  if (session) return <Game session={session} onChange={setSession} onLeave={leave} />;
+  if (session) return <Game session={session} look={look} onChange={setSession} onLeave={leave} />;
 
   return (
     <main className="start">
@@ -67,11 +73,22 @@ export default function App() {
           <input
             id="name"
             value={name}
-            onChange={(event) => setName(event.target.value)}
+            onChange={(event) => {
+              setName(event.target.value);
+              // Until the player picks a hero by hand, suggest one from the name.
+              if (!lookChosen && event.target.value.trim() !== "") setLook(guessLook(event.target.value));
+            }}
             maxLength={40}
             placeholder="Il tuo soprannome"
             autoFocus
             required
+          />
+          <HeroPicker
+            value={look}
+            onChange={(chosen) => {
+              setLook(chosen);
+              setLookChosen(true);
+            }}
           />
           <button type="submit" disabled={name.trim() === ""}>
             Entra nella Torre

@@ -143,6 +143,47 @@ input {
   color: var(--text);
 }
 
+.heroes {
+  display: flex;
+  gap: 1rem;
+  margin: 0.6rem 0;
+  padding: 0;
+  border: none;
+}
+
+.heroes legend {
+  padding: 0;
+  margin-bottom: 0.4rem;
+  font-weight: 600;
+}
+
+.heroes label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 0;
+  padding: 0.4rem 1rem 0.6rem;
+  border: 2px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+  cursor: pointer;
+}
+
+.heroes label.selected {
+  border-color: var(--accent);
+  background: #2c2744;
+}
+
+.heroes label:focus-within {
+  outline: 3px solid #ffffff;
+  outline-offset: 2px;
+}
+
+.heroes canvas {
+  width: 5rem;
+  height: 6.25rem;
+}
+
 /* ---------- game: a 16:9 scene that fills the window ---------- */
 
 .screen {

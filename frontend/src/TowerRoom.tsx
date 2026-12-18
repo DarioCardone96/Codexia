@@ -17,6 +17,7 @@ type Props = {
   attention: boolean; // show the "!" over the guardian
   onTalk: () => void;
   onEnterDoor: () => void;
+  look: HeroLook; // which hero to draw
 };
 
 // Logical size of the scene. The canvas is rendered at RENDER_SCALE times this size to stay sharp on large screens.
@@ -30,7 +31,6 @@ const DOOR = { x: 3, y: 1 };
 const START = { x: 3, y: 6 };
 const STEP_MS = 170; // time to walk one tile
 
-type Direction = "up" | "down" | "left" | "right";
 const DELTA: Record<Direction, { dx: number; dy: number }> = {
   up: { dx: 0, dy: -1 },
   down: { dx: 0, dy: 1 },
@@ -347,92 +347,222 @@ function drawDecor(ctx: Ctx, item: Decor, p: Palette, time: number) {
 
 // ---------------------------------------------------------------- characters
 
+const OUTLINE = "#221a2b";
+const SKIN = "#f4cfae";
+
+/** Fills a shape and draws a dark outline around it, as in cartoons. */
+function inked(ctx: Ctx, fill: string | CanvasGradient, trace: () => void, width = 2.5) {
+  ctx.beginPath();
+  trace();
+  ctx.fillStyle = fill;
+  ctx.fill();
+  ctx.strokeStyle = OUTLINE;
+  ctx.lineWidth = width;
+  ctx.lineJoin = "round";
+  ctx.stroke();
+}
+
 function drawGuardian(ctx: Ctx, tile: { x: number; y: number }, p: Palette, mode: RoomMode, attention: boolean, time: number) {
   const cx = tile.x * TILE + TILE / 2;
   const base = tile.y * TILE + TILE - 8;
-  const bob = Math.sin(time / 450) * 2.5;
-  const y = base + bob;
-  const stone = horizontal(ctx, cx - 34, cx + 34, ["#6d7484", "#aab1c2", "#727989"]);
+  const y = base + Math.sin(time / 450) * 2.5; // slow breathing
+  const stone = horizontal(ctx, cx - 34, cx + 34, ["#69707f", "#b4bbcb", "#6f7686"]);
+  const darkStone = "#596070";
 
-  shadow(ctx, cx, base, 34);
-  box(ctx, "#5a606e", cx - 26, y - 22, 20, 20, 6); // feet
-  box(ctx, "#5a606e", cx + 6, y - 22, 20, 20, 6);
-  box(ctx, stone, cx - 30, y - 82, 60, 66, 16); // body
-  oval(ctx, "#8b92a3", cx - 34, y - 58, 13, 20); // arms
-  oval(ctx, "#8b92a3", cx + 34, y - 58, 13, 20);
-  box(ctx, horizontal(ctx, cx - 24, cx + 24, ["#7b8292", "#c1c7d6", "#808797"]), cx - 24, y - 122, 48, 46, 14); // head
-  box(ctx, "rgba(0,0,0,0.25)", cx - 20, y - 86, 40, 6, 3);
-  oval(ctx, "#5f8a4a", cx - 20, y - 76, 9, 5); // moss
-  oval(ctx, "#5f8a4a", cx + 16, y - 120, 8, 4);
+  shadow(ctx, cx, base, 38);
 
+  // feet, arms and fists
+  for (const side of [-1, 1]) {
+    inked(ctx, darkStone, () => ctx.roundRect(cx + side * 17 - 12, y - 22, 24, 20, 7));
+    inked(ctx, "#8a91a2", () => ctx.ellipse(cx + side * 38, y - 64, 12, 24, side * 0.15, 0, Math.PI * 2));
+    inked(ctx, darkStone, () => ctx.arc(cx + side * 41, y - 38, 13, 0, Math.PI * 2));
+    box(ctx, "rgba(255,255,255,0.18)", cx + side * 41 - 7, y - 47, 9, 4, 2);
+  }
+
+  // body
+  inked(ctx, stone, () => ctx.roundRect(cx - 32, y - 90, 64, 74, [22, 22, 14, 14]));
+  ctx.strokeStyle = "rgba(0,0,0,0.28)";
+  ctx.lineWidth = 2;
+  ctx.beginPath(); // cracks in the stone
+  ctx.moveTo(cx - 24, y - 40);
+  ctx.lineTo(cx - 16, y - 32);
+  ctx.lineTo(cx - 19, y - 24);
+  ctx.moveTo(cx + 26, y - 70);
+  ctx.lineTo(cx + 18, y - 62);
+  ctx.lineTo(cx + 21, y - 54);
+  ctx.stroke();
+  box(ctx, "rgba(0,0,0,0.16)", cx - 30, y - 30, 60, 12, [0, 0, 12, 12]);
+
+  // shoulders
+  for (const side of [-1, 1]) {
+    inked(ctx, "#c3c9d8", () => ctx.ellipse(cx + side * 31, y - 86, 15, 11, 0, 0, Math.PI * 2));
+  }
+
+  // head with a dark visor
+  inked(ctx, horizontal(ctx, cx - 25, cx + 25, ["#7a8191", "#cbd1df", "#7f8696"]), () => ctx.roundRect(cx - 25, y - 134, 50, 48, [18, 18, 12, 12]));
+  box(ctx, "#565d6c", cx - 22, y - 121, 44, 7, 3); // brow
+  box(ctx, "#1b1622", cx - 19, y - 114, 38, 15, 7);
+  box(ctx, "rgba(0,0,0,0.25)", cx - 9, y - 93, 18, 3, 1.5); // mouth
+
+  // moss
+  for (const [mx, my, size] of [[-22, -88, 10], [17, -132, 8], [26, -22, 7]]) {
+    oval(ctx, "#4f7d3f", cx + mx, y + my, size, size * 0.55);
+    oval(ctx, "#86b866", cx + mx - 2, y + my - 1, size * 0.45, size * 0.25);
+  }
+
+  // glowing eyes and crystal
   const blinking = mode === "thinking" && Math.floor(time / 260) % 2 === 0;
+  const light = blinking ? "#ffffff" : p.accent;
   ctx.shadowColor = p.accent;
-  ctx.shadowBlur = 16;
-  oval(ctx, blinking ? "#ffffff" : p.accent, cx - 10, y - 102, 5, 6);
-  oval(ctx, blinking ? "#ffffff" : p.accent, cx + 10, y - 102, 5, 6);
-  box(ctx, p.accent, cx - 5, y - 62, 10, 22, 4); // rune on the chest
-  box(ctx, p.accent, cx - 12, y - 54, 24, 6, 3);
+  ctx.shadowBlur = 18;
+  oval(ctx, light, cx - 9, y - 106.5, 5, 5);
+  oval(ctx, light, cx + 9, y - 106.5, 5, 5);
+  ctx.fillStyle = light;
+  ctx.beginPath();
+  ctx.moveTo(cx, y - 74);
+  ctx.lineTo(cx + 11, y - 58);
+  ctx.lineTo(cx, y - 42);
+  ctx.lineTo(cx - 11, y - 58);
+  ctx.closePath();
+  ctx.fill();
   ctx.shadowBlur = 0;
+  ctx.strokeStyle = OUTLINE;
+  ctx.lineWidth = 2;
+  ctx.stroke();
+  ctx.fillStyle = "rgba(255,255,255,0.6)";
+  ctx.beginPath();
+  ctx.moveTo(cx, y - 70);
+  ctx.lineTo(cx + 6, y - 58);
+  ctx.lineTo(cx, y - 58);
+  ctx.closePath();
+  ctx.fill();
 
   if (attention) {
     const hop = Math.abs(Math.sin(time / 260)) * 8;
-    oval(ctx, "#ffffff", cx, y - 152 - hop, 15, 15);
+    inked(ctx, "#ffffff", () => ctx.arc(cx, y - 164 - hop, 15, 0, Math.PI * 2));
     ctx.fillStyle = "#c2342b";
     ctx.font = "bold 24px system-ui, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText("!", cx, y - 151 - hop);
+    ctx.fillText("!", cx, y - 163 - hop);
   }
 }
 
-function drawHero(ctx: Ctx, cx: number, base: number, direction: Direction, walking: boolean, time: number) {
-  const stride = walking ? Math.sin(time / 70) : 0;
-  const y = base - Math.abs(stride) * 3;
+export type HeroLook = "boy" | "girl";
+export type Direction = "up" | "down" | "left" | "right";
+
+const LOOKS: Record<HeroLook, { hair: string; hairLight: string; top: string[]; trim: string; legs: string }> = {
+  boy: { hair: "#5b3a1e", hairLight: "#8a5c33", top: ["#2a4a94", "#5288ee", "#2a4a94"], trim: "#f2c14e", legs: "#3b4260" },
+  girl: { hair: "#a8452c", hairLight: "#d9744e", top: ["#8a2c68", "#de68b2", "#8a2c68"], trim: "#ffe08a", legs: "#6a4a8a" },
+};
+
+export function drawHero(ctx: Ctx, cx: number, base: number, direction: Direction, walking: boolean, time: number, lookName: HeroLook) {
+  const look = LOOKS[lookName];
+  const girl = lookName === "girl";
+  const stride = walking ? Math.sin(time / 75) : 0;
+  const y = base - Math.abs(stride) * 2.5;
+  const side = direction === "left" ? -1 : direction === "right" ? 1 : 0;
+  const back = direction === "up";
+  const hx = cx + side * 3;
+  const hy = y - 82;
+  const cloth = horizontal(ctx, cx - 22, cx + 22, look.top);
+
   shadow(ctx, cx, base, 24);
 
-  // feet
-  oval(ctx, "#3a2a1c", cx - 10, base - 6 - Math.max(0, stride) * 6, 9, 7);
-  oval(ctx, "#3a2a1c", cx + 10, base - 6 - Math.max(0, -stride) * 6, 9, 7);
-  // cloak
-  ctx.fillStyle = horizontal(ctx, cx - 24, cx + 24, ["#2c4f99", "#4f82e6", "#2c4f99"]);
-  ctx.beginPath();
-  ctx.roundRect(cx - 22, y - 58, 44, 50, [14, 14, 8, 8]);
-  ctx.fill();
-  box(ctx, "rgba(0,0,0,0.18)", cx - 22, y - 18, 44, 10, [0, 0, 8, 8]);
-  if (direction !== "up") {
-    box(ctx, "#f2c14e", cx - 5, y - 54, 10, 10, 3); // clasp
-    oval(ctx, "#f1c9a5", cx - 22, y - 34, 6, 7); // hands
-    oval(ctx, "#f1c9a5", cx + 22, y - 34, 6, 7);
+  // long hair falling behind the shoulders
+  if (girl && !back) inked(ctx, look.hair, () => ctx.roundRect(hx - 26 - side * 5, hy - 12, 52, 54, [10, 10, 18, 18]));
+
+  // legs and boots
+  for (const leg of [-1, 1]) {
+    const lift = Math.max(0, leg * stride) * 7;
+    const lx = cx + leg * 9;
+    inked(ctx, look.legs, () => ctx.roundRect(lx - 7, y - 26 - lift, 14, 18, 4));
+    inked(ctx, "#5a3a22", () => ctx.roundRect(lx - 9 + side * 2, y - 13 - lift, 18, 13, [5, 5, 7, 7]));
   }
-  // head
-  oval(ctx, "#f1c9a5", cx, y - 76, 21, 21);
-  ctx.fillStyle = "#5b3a1e";
-  ctx.beginPath();
-  if (direction === "up") {
-    ctx.ellipse(cx, y - 77, 22, 22, 0, 0, Math.PI * 2);
+
+  // tunic (a short dress for the girl)
+  if (girl) {
+    inked(ctx, cloth, () => {
+      ctx.moveTo(cx - 15, y - 58);
+      ctx.lineTo(cx + 15, y - 58);
+      ctx.lineTo(cx + 25, y - 22);
+      ctx.quadraticCurveTo(cx, y - 13, cx - 25, y - 22);
+      ctx.closePath();
+    });
   } else {
-    ctx.ellipse(cx, y - 80, 22, 20, 0, Math.PI, Math.PI * 2);
-    ctx.rect(cx - 22, y - 82, direction === "right" ? 14 : 6, 14);
-    ctx.rect(cx + (direction === "left" ? 8 : 16), y - 82, direction === "left" ? 14 : 6, 14);
+    inked(ctx, cloth, () => ctx.roundRect(cx - 19, y - 58, 38, 40, [12, 12, 7, 7]));
   }
-  ctx.fill();
-  if (direction === "down") {
-    oval(ctx, "#1a1420", cx - 8, y - 72, 3, 4);
-    oval(ctx, "#1a1420", cx + 8, y - 72, 3, 4);
-    oval(ctx, "rgba(220,110,110,0.5)", cx - 13, y - 65, 4, 2.5);
-    oval(ctx, "rgba(220,110,110,0.5)", cx + 13, y - 65, 4, 2.5);
-  } else if (direction !== "up") {
-    oval(ctx, "#1a1420", cx + (direction === "left" ? -11 : 11), y - 72, 3, 4);
+  box(ctx, "#3a2a1c", cx - 18, y - 36, 36, 5, 2); // belt
+  if (!back) box(ctx, look.trim, cx - 4 + side * 9, y - 37.5, 8, 8, 2);
+
+  // arms swinging while walking
+  for (const arm of [-1, 1]) {
+    const swing = -arm * stride * 6;
+    const ax = cx + arm * (side === 0 ? 23 : 13);
+    inked(ctx, look.top[0], () => ctx.roundRect(ax - 6, y - 56 + swing * 0.3, 12, 25, 6));
+    inked(ctx, SKIN, () => ctx.arc(ax, y - 29 + swing, 6, 0, Math.PI * 2), 2);
+  }
+  inked(ctx, look.trim, () => ctx.roundRect(cx - 14, y - 62, 28, 10, 5), 2); // scarf
+
+  // head
+  inked(ctx, SKIN, () => ctx.arc(hx, hy, 24, 0, Math.PI * 2));
+
+  if (back) {
+    inked(ctx, look.hair, () => ctx.arc(hx, hy, 25, 0, Math.PI * 2));
+    if (girl) inked(ctx, look.hair, () => ctx.roundRect(hx - 26, hy - 6, 52, 48, [6, 6, 18, 18]));
+  } else {
+    if (side !== 0) inked(ctx, look.hair, () => ctx.ellipse(hx - side * 15, hy + 2, 12, 21, 0, 0, Math.PI * 2));
+    // hair: the top of the head plus a fringe
+    const shift = side * 6;
+    inked(ctx, look.hair, () => {
+      ctx.arc(hx, hy, 25.5, Math.PI * 0.95, Math.PI * 2.05);
+      ctx.quadraticCurveTo(hx + 17 + shift, hy - 3, hx + 7 + shift, hy - 11);
+      ctx.quadraticCurveTo(hx - 1 + shift, hy + 1, hx - 11 + shift, hy - 10);
+      ctx.quadraticCurveTo(hx - 19, hy - 2, hx - 25, hy + 4);
+      ctx.closePath();
+    });
+    // face
+    const eyes = side === 0 ? [-9, 9] : [side * 4, side * 15];
+    for (const offset of eyes) {
+      oval(ctx, "#2b1d14", hx + offset, hy + 4, 3.6, 5.4);
+      oval(ctx, "#ffffff", hx + offset + 1.2, hy + 2, 1.5, 1.8);
+    }
+    if (side === 0) {
+      oval(ctx, "rgba(230,110,110,0.45)", hx - 15, hy + 12, 4.5, 2.8);
+      oval(ctx, "rgba(230,110,110,0.45)", hx + 15, hy + 12, 4.5, 2.8);
+    }
+    ctx.strokeStyle = "#8a4a3a";
+    ctx.lineWidth = 2;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.arc(hx + side * 9, hy + 11, 4, Math.PI * 0.2, Math.PI * 0.8);
+    ctx.stroke();
+  }
+  oval(ctx, look.hairLight, hx - 8, hy - 16, 9, 4); // shine on the hair
+
+  if (girl) {
+    // ribbon
+    const bx = hx + (side === 0 ? 15 : -side * 12);
+    const by = hy - 21;
+    for (const wing of [-1, 1]) {
+      inked(ctx, look.trim, () => {
+        ctx.moveTo(bx, by);
+        ctx.lineTo(bx + wing * 12, by - 8);
+        ctx.lineTo(bx + wing * 12, by + 8);
+        ctx.closePath();
+      }, 2);
+    }
+    inked(ctx, look.trim, () => ctx.arc(bx, by, 4, 0, Math.PI * 2), 2);
   }
 }
 
 // -------------------------------------------------------------- component
 
-export default function TowerRoom({ floor, mode, attention, onTalk, onEnterDoor }: Props) {
+export default function TowerRoom({ floor, mode, attention, onTalk, onEnterDoor, look }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   // Latest props, readable from the animation loop without restarting it.
-  const live = useRef({ floor, mode, attention, onTalk, onEnterDoor });
-  live.current = { floor, mode, attention, onTalk, onEnterDoor };
+  const live = useRef({ floor, mode, attention, onTalk, onEnterDoor, look });
+  live.current = { floor, mode, attention, onTalk, onEnterDoor, look };
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -523,7 +653,7 @@ export default function TowerRoom({ floor, mode, attention, onTalk, onEnterDoor 
         draw: () => drawGuardian(ctx!, guardian, palette, currentMode, live.current.attention, animationTime),
       });
       if (!hero.left) {
-        things.push({ depth: heroBase + 8, draw: () => drawHero(ctx!, heroX, heroBase, hero.direction, hero.moving && !reducedMotion, time) });
+        things.push({ depth: heroBase + 8, draw: () => drawHero(ctx!, heroX, heroBase, hero.direction, hero.moving && !reducedMotion, time, live.current.look) });
       }
       things.sort((a, b) => a.depth - b.depth).forEach((thing) => thing.draw());
 

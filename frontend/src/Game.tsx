@@ -1,10 +1,11 @@
 import { KeyboardEvent, ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, Session, Submission, api } from "./api";
 import SpeechBubble from "./SpeechBubble";
-import TowerRoom, { RoomMode, SCENE_HEIGHT, SCENE_WIDTH, TILE, guardianTile } from "./TowerRoom";
+import TowerRoom, { HeroLook, RoomMode, SCENE_HEIGHT, SCENE_WIDTH, TILE, guardianTile } from "./TowerRoom";
 
 type Props = {
   session: Session;
+  look: HeroLook;
   onChange: (session: Session) => void;
   onLeave: () => void;
 };
@@ -27,7 +28,7 @@ function toggleFullscreen() {
   else void document.documentElement.requestFullscreen().catch(() => undefined);
 }
 
-export default function Game({ session, onChange, onLeave }: Props) {
+export default function Game({ session, look, onChange, onLeave }: Props) {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -196,6 +197,7 @@ export default function Game({ session, onChange, onLeave }: Props) {
               attention={mode === "guardian" && !panelOpen}
               onTalk={handleTalk}
               onEnterDoor={handleEnterDoor}
+              look={look}
             />
 
             {speech && (
