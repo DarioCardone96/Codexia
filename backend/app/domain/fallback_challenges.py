@@ -7,19 +7,19 @@ passes its own tests.
 """
 
 from app.domain.challenge import ChallengeSpec
+from app.domain.challenge_factory import creator_for
 
 
 def _challenge(objective_id, difficulty, title, prompt, starter_code, tests, reference_solution, hints) -> ChallengeSpec:
-    return ChallengeSpec(
+    return creator_for(objective_id).build(
         key=f"fallback-{objective_id}-{difficulty}",
-        objective_id=objective_id,
         difficulty=difficulty,
         title=title,
         prompt=prompt,
         starter_code=starter_code,
         tests=tests,
         reference_solution=reference_solution,
-        hints=tuple(hints),
+        hints=hints,
         source="fallback",
     )
 

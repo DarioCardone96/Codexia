@@ -1,5 +1,6 @@
 """Value objects describing a challenge and the objective result of running its tests."""
 
+import ast
 from dataclasses import dataclass
 
 
@@ -9,6 +10,10 @@ class ChallengeSpec:
 
     Both kinds share this single shape, so the orchestrator treats them the same way.
     The tests always import the learner's code with:  from solution import ...
+
+    Each curriculum topic has its own subclass (below), created by the matching
+    ChallengeCreator (see challenge_factory.py): the subclass knows which Python
+    construct the reference solution must use to really be "on topic".
     """
 
     key: str  # stable identifier, used to avoid proposing the same exercise twice
@@ -21,6 +26,52 @@ class ChallengeSpec:
     reference_solution: str
     hints: tuple[str, ...]
     source: str = "fallback"  # "fallback" (curated) or "generated" (by the Challenge Designer)
+
+    def topic_violations(self) -> list[str]:
+        """Reasons why the reference solution does not practise the topic. Empty list = on topic."""
+        return []
+
+    def _solution_uses(self, node_types: tuple[type, ...]) -> bool:
+        try:
+            tree = ast.parse(self.reference_solution)
+        except SyntaxError:
+            return False
+        return any(isinstance(node, node_types) for node in ast.walk(tree))
+
+
+class VariablesChallenge(ChallengeSpec):
+    def topic_violations(self) -> list[str]:
+        if self._solution_uses((ast.BinOp, ast.AugAssign)):
+            return []
+        return ["the reference solution does not compute any expression with operators"]
+
+
+class ConditionalChallenge(ChallengeSpec):
+    def topic_violations(self) -> list[str]:
+        if self._solution_uses((ast.If, ast.IfExp)):
+            return []
+        return ["the reference solution does not use if / elif / else"]
+
+
+class LoopChallenge(ChallengeSpec):
+    def topic_violations(self) -> list[str]:
+        if self._solution_uses((ast.For, ast.While)):
+            return []
+        return ["the reference solution does not use a for or while loop"]
+
+
+class FunctionChallenge(ChallengeSpec):
+    def topic_violations(self) -> list[str]:
+        if self._solution_uses((ast.FunctionDef,)) and self._solution_uses((ast.Return,)):
+            return []
+        return ["the reference solution does not define a function that returns a value"]
+
+
+class ListChallenge(ChallengeSpec):
+    def topic_violations(self) -> list[str]:
+        if self._solution_uses((ast.List, ast.ListComp, ast.Subscript)):
+            return []
+        return ["the reference solution does not build or index a list"]
 
 
 @dataclass(frozen=True)
