@@ -1,17 +1,21 @@
-// Speech box in the style of 2D adventure games: who is speaking, and the text
-// appearing one letter at a time. Click (or Enter) shows the whole text at once.
+// Comic-style balloon placed inside the scene. Two looks:
+//  - "speech": a balloon with a tail, used when the guardian talks
+//  - "caption": a narration box, used for the Game Master's story
+// The text appears one letter at a time; a click shows it all at once.
 
-import { ReactNode, useEffect, useState } from "react";
+import { CSSProperties, ReactNode, useEffect, useState } from "react";
 
 type Props = {
   speaker: string;
   text: string;
+  variant: "speech" | "caption";
+  style?: CSSProperties; // position inside the scene
   children?: ReactNode; // buttons shown under the text
 };
 
-const LETTER_MS = 18;
+const LETTER_MS = 16;
 
-export default function DialogueBox({ speaker, text, children }: Props) {
+export default function SpeechBubble({ speaker, text, variant, style, children }: Props) {
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const [shown, setShown] = useState(reducedMotion ? text.length : 0);
 
@@ -34,7 +38,7 @@ export default function DialogueBox({ speaker, text, children }: Props) {
   const typing = shown < text.length;
 
   return (
-    <div className="dialogue" onClick={() => setShown(text.length)}>
+    <div className={`bubble ${variant}`} style={style} onClick={() => setShown(text.length)}>
       <span className="speaker">{speaker}</span>
       {/* Screen readers get the full sentence at once, not letter by letter. */}
       <p className="sr-only" aria-live="polite">

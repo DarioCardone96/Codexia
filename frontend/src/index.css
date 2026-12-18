@@ -1,5 +1,5 @@
 :root {
-  --bg: #14121f;
+  --bg: #0d0b14;
   --panel: #1e1b2e;
   --border: #3a3556;
   --text: #ece9f5;
@@ -7,6 +7,8 @@
   --accent: #f2c14e;
   --good: #7ddc9a;
   --bad: #ff9c9c;
+  --ink: #1a1420;
+  --paper: #fbf7ec;
   color-scheme: dark;
 }
 
@@ -19,7 +21,7 @@ body {
   font-family: system-ui, sans-serif;
   background: var(--bg);
   color: var(--text);
-  line-height: 1.6;
+  line-height: 1.55;
 }
 
 h1,
@@ -35,17 +37,17 @@ textarea {
 }
 
 code {
-  background: #2a2640;
+  background: rgba(127, 127, 160, 0.25);
   padding: 0.1em 0.35em;
-  border-radius: 4px;
+  border-radius: 0.25em;
 }
 
 button {
   font: inherit;
   font-weight: 600;
-  padding: 0.6rem 1.1rem;
+  padding: 0.55em 1em;
   border: 2px solid var(--accent);
-  border-radius: 6px;
+  border-radius: 0.45em;
   background: var(--accent);
   color: #1a1608;
   cursor: pointer;
@@ -61,7 +63,7 @@ button.link {
   border: none;
   color: var(--muted);
   text-decoration: underline;
-  padding: 0.25rem;
+  padding: 0.2em 0.3em;
   font-weight: 400;
 }
 
@@ -78,8 +80,22 @@ button:disabled {
 .error {
   color: var(--bad);
   border: 1px solid var(--bad);
-  border-radius: 6px;
-  padding: 0.5rem 0.75rem;
+  border-radius: 0.4em;
+  padding: 0.5em 0.75em;
+}
+
+.note {
+  margin: 0.3em 0 0;
+  font-size: 0.8em;
+  color: var(--muted);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6em;
+  margin-top: 0.8em;
 }
 
 .sr-only {
@@ -127,127 +143,256 @@ input {
   color: var(--text);
 }
 
-/* ---------- game ---------- */
+/* ---------- game: a 16:9 scene that fills the window ---------- */
 
-.game {
-  max-width: 76rem;
-  margin: 0 auto;
-  padding: 1rem 1.5rem 3rem;
+.screen {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #000;
+  overflow: hidden;
 }
 
-.game header {
+.stage {
+  position: relative;
+  /* the largest 16:9 rectangle that fits the window */
+  width: min(100vw, 177.78vh);
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: var(--bg);
+  /* every size inside the scene is in "em", so text and boxes grow with the scene */
+  font-size: clamp(10px, min(1.25vw, 2.22vh), 28px);
+}
+
+.room {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.room:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
+
+/* ---------- loading screen between rooms ---------- */
+
+.loader {
+  position: absolute;
+  inset: 0;
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   align-items: center;
-  justify-content: space-between;
-  gap: 0.75rem;
-  padding-bottom: 1rem;
-  border-bottom: 1px solid var(--border);
+  justify-content: center;
+  text-align: center;
+  background: radial-gradient(circle at 50% 40%, #2a2444 0%, #0d0b14 70%);
 }
 
-.tower {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  list-style: none;
+.loader h2 {
+  margin: 0.1em 0 0.8em;
+  font-size: 2.6em;
+  color: var(--accent);
+}
+
+.loader-floor {
   margin: 0;
-  padding: 0;
-  font-size: 0.9rem;
-}
-
-.tower li {
-  padding: 0.25rem 0.6rem;
-  border: 1px solid var(--border);
-  border-radius: 999px;
+  font-size: 1.1em;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
   color: var(--muted);
 }
 
-.tower li.done {
-  border-color: var(--good);
-  color: var(--good);
+/* five steps lighting up one after the other, like climbing a staircase */
+.loader-steps {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5em;
+  height: 5em;
+  margin-bottom: 1.2em;
 }
 
-.tower li.current {
-  border-color: var(--accent);
-  color: var(--accent);
-  font-weight: 600;
+.loader-steps span {
+  width: 1.6em;
+  background: var(--accent);
+  border-radius: 0.2em 0.2em 0 0;
+  opacity: 0.2;
+  animation: climb 1.5s infinite;
 }
 
-.floor {
-  font-weight: 700;
+.loader-steps span:nth-child(1) { height: 20%; }
+.loader-steps span:nth-child(2) { height: 40%; animation-delay: 0.15s; }
+.loader-steps span:nth-child(3) { height: 60%; animation-delay: 0.3s; }
+.loader-steps span:nth-child(4) { height: 80%; animation-delay: 0.45s; }
+.loader-steps span:nth-child(5) { height: 100%; animation-delay: 0.6s; }
+
+@keyframes climb {
+  0%, 60%, 100% { opacity: 0.2; }
+  30% { opacity: 1; }
 }
 
-.columns {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
-  gap: 1.5rem;
-  margin-top: 1.25rem;
+/* ---------- comic balloons ---------- */
+
+.bubble {
+  position: absolute;
+  max-height: 74%;
+  overflow-y: auto;
+  padding: 1em 1.2em 0.9em;
+  background: var(--paper);
+  color: var(--ink);
+  border: 0.22em solid var(--ink);
+  box-shadow: 0.3em 0.4em 0 rgba(0, 0, 0, 0.35);
+  cursor: pointer;
 }
 
-.columns > section {
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 1.25rem;
-  min-width: 0;
+.bubble p {
+  margin: 0;
+  font-size: 1.05em;
+}
+
+.bubble .speaker {
+  display: block;
+  margin-bottom: 0.2em;
+  font-size: 0.8em;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #8a4b12;
+}
+
+.bubble .note {
+  color: #4a4358;
+  margin: 0;
+}
+
+.bubble .actions button {
+  border-color: var(--ink);
+}
+
+/* what the guardian says: rounded balloon with a tail pointing at its head */
+.bubble.speech {
+  border-radius: 1.6em;
+  overflow: visible;
+}
+
+.bubble.speech > p:not(.sr-only) {
+  max-height: 22em;
+  overflow-y: auto;
+}
+
+.bubble.speech::before,
+.bubble.speech::after {
+  content: "";
+  position: absolute;
+  top: 2.2em;
+  border-style: solid;
+}
+
+.bubble.speech::before {
+  left: -1.9em;
+  border-width: 0.7em 1.8em 0.7em 0;
+  border-color: transparent var(--ink) transparent transparent;
+}
+
+.bubble.speech::after {
+  left: -1.35em;
+  top: 2.34em;
+  border-width: 0.56em 1.45em 0.56em 0;
+  border-color: transparent var(--paper) transparent transparent;
+}
+
+/* the Game Master's narration: a caption box, as in comics */
+.bubble.caption {
+  top: 5%;
+  left: 36%;
+  right: 4%;
+  background: #fdf0b8;
+  border-radius: 0.3em;
+}
+
+.caret {
+  animation: blink 0.8s steps(1) infinite;
+}
+
+@keyframes blink {
+  50% { opacity: 0; }
+}
+
+/* ---------- challenge panel (the "parchment" on the right) ---------- */
+
+.panel {
+  position: absolute;
+  top: 3%;
+  right: 1.5%;
+  bottom: 3%;
+  width: 38.5%;
+  display: flex;
+  flex-direction: column;
+  padding: 1.1em 1.3em;
+  overflow-y: auto;
+  background: rgba(24, 21, 38, 0.95);
+  border: 0.15em solid var(--border);
+  border-radius: 0.8em;
+  box-shadow: 0 0.6em 2em rgba(0, 0, 0, 0.5);
+}
+
+.panel h2 {
+  margin: 0.2em 0 0.3em;
+  font-size: 1.45em;
+}
+
+.panel h3 {
+  margin: 0.5em 0 0.2em;
+  font-size: 1.05em;
+}
+
+.panel p {
+  margin: 0.3em 0;
 }
 
 .topic {
-  margin: 0;
   color: var(--accent);
-  font-size: 0.9rem;
+  font-size: 0.75em;
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
 
-.narrative {
-  font-style: italic;
-  color: var(--muted);
-}
-
 .hints {
-  border-top: 1px solid var(--border);
-  margin-top: 1rem;
+  margin: 0.4em 0;
+  padding: 0.5em 0.8em 0.5em 2em;
+  background: rgba(242, 193, 78, 0.12);
+  border-left: 0.25em solid var(--accent);
+  border-radius: 0 0.4em 0.4em 0;
 }
 
 label {
+  margin-top: 0.6em;
   font-weight: 600;
 }
 
 textarea {
-  display: block;
+  flex: 1 0 11em;
   width: 100%;
-  margin-top: 0.4rem;
-  padding: 0.75rem;
-  font-size: 0.95rem;
+  margin-top: 0.3em;
+  padding: 0.7em;
+  font-size: 0.95em;
   line-height: 1.5;
   tab-size: 4;
   background: #0f0d18;
   color: var(--text);
   border: 1px solid var(--border);
-  border-radius: 6px;
-  resize: vertical;
-}
-
-.note {
-  margin: 0.3rem 0 0;
-  font-size: 0.8rem;
-  color: var(--muted);
-}
-
-.actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-  margin-top: 1rem;
+  border-radius: 0.4em;
+  resize: none;
 }
 
 .result {
-  margin-top: 1rem;
-  padding: 0.25rem 1rem 0.75rem;
-  border-left: 4px solid var(--bad);
-  background: #191626;
-  border-radius: 0 6px 6px 0;
+  margin-top: 0.8em;
+  padding: 0.2em 0.9em 0.5em;
+  border-left: 0.25em solid var(--bad);
+  background: #141120;
+  border-radius: 0 0.4em 0.4em 0;
 }
 
 .result.passed {
@@ -256,6 +401,7 @@ textarea {
 
 .cases {
   list-style: none;
+  margin: 0.3em 0;
   padding: 0;
 }
 
@@ -268,91 +414,77 @@ textarea {
 }
 
 .cases pre {
-  margin: 0.25rem 0 0.5rem 1.4rem;
+  margin: 0.2em 0 0.5em 1.4em;
   white-space: pre-wrap;
   color: var(--text);
-  font-size: 0.85rem;
+  font-size: 0.85em;
 }
 
-/* ---------- 2D room and dialogue ---------- */
+/* ---------- bar at the bottom of the scene ---------- */
 
-.stage {
-  max-width: 52rem;
-  margin: 1.25rem auto 0;
-}
-
-.room {
-  display: block;
-  width: 100%;
-  height: auto;
-  image-rendering: pixelated; /* keep the pixel art sharp when enlarged */
-  border: 4px solid #0b0a12;
-  border-bottom: none;
-  border-radius: 10px 10px 0 0;
-  background: #0b0a12;
-}
-
-.room:focus-visible {
-  outline: 3px solid var(--accent);
-  outline-offset: 0;
-}
-
-.dialogue {
-  position: relative;
-  min-height: 6.5rem;
-  padding: 1.1rem 1.25rem 1rem;
-  background: #f7f3e8;
-  color: #1a1420;
-  border: 4px solid #0b0a12;
-  border-radius: 0 0 10px 10px;
-  box-shadow: inset 0 0 0 3px #c9b98a;
-  cursor: pointer;
-}
-
-.dialogue p {
-  margin: 0.35rem 0 0;
-  font-size: 1.05rem;
-}
-
-.dialogue .speaker {
+.hud {
   position: absolute;
-  top: -0.9rem;
-  left: 1rem;
-  padding: 0.05rem 0.7rem;
+  left: 1.5%;
+  bottom: 2%;
+  display: flex;
+  align-items: center;
+  gap: 0.9em;
+  padding: 0.35em 0.9em;
+  background: rgba(13, 11, 20, 0.82);
+  border-radius: 999px;
+  font-size: 0.9em;
+}
+
+.tower {
+  display: flex;
+  gap: 0.35em;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tower li {
+  display: grid;
+  place-items: center;
+  width: 1.9em;
+  height: 1.9em;
+  border: 0.12em solid var(--border);
+  border-radius: 50%;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.tower li.done {
+  border-color: var(--good);
+  color: var(--good);
+}
+
+.tower li.current {
+  border-color: var(--accent);
   background: var(--accent);
   color: #1a1608;
-  border: 3px solid #0b0a12;
-  border-radius: 6px;
-  font-weight: 700;
-  font-size: 0.9rem;
 }
 
-.dialogue .caret {
-  animation: blink 0.8s steps(1) infinite;
+.hud-room {
+  font-weight: 600;
 }
 
-.dialogue .actions {
-  align-items: center;
-  margin-top: 0.75rem;
-}
-
-.dialogue .actions button {
-  border-color: #0b0a12;
-}
-
-.dialogue .note {
-  color: #4a4358;
+.toast {
+  position: absolute;
+  left: 50%;
+  top: 3%;
+  transform: translateX(-50%);
   margin: 0;
-}
-
-@keyframes blink {
-  50% {
-    opacity: 0;
-  }
+  background: #2a1218;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dialogue .caret {
+  .caret,
+  .loader-steps span {
     animation: none;
+  }
+
+  .loader-steps span {
+    opacity: 0.7;
   }
 }

@@ -1,7 +1,7 @@
 import { KeyboardEvent, ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, Session, Submission, api } from "./api";
-import DialogueBox from "./DialogueBox";
-import TowerRoom, { RoomMode } from "./TowerRoom";
+import SpeechBubble from "./SpeechBubble";
+import TowerRoom, { RoomMode, SCENE_HEIGHT, SCENE_WIDTH, TILE, guardianTile } from "./TowerRoom";
 
 type Props = {
   session: Session;
@@ -22,6 +22,11 @@ function withInlineCode(text: string): ReactNode[] {
   return text.split("`").map((part, index) => (index % 2 === 1 ? <code key={index}>{part}</code> : part));
 }
 
+function toggleFullscreen() {
+  if (document.fullscreenElement) void document.exitFullscreen();
+  else void document.documentElement.requestFullscreen().catch(() => undefined);
+}
+
 export default function Game({ session, onChange, onLeave }: Props) {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
@@ -30,6 +35,8 @@ export default function Game({ session, onChange, onLeave }: Props) {
   const escapePressed = useRef(false);
 
   const { challenge, last_submission: submission, state } = session;
+  // The room is shown only when the Game Master has finished: until then, a loading screen.
+  const preparing = state === "AwaitingChallenge" || challenge === null;
   const evaluating = state === "EvaluationInProgress";
   const solved = state === "ShowingFeedback" && submission?.passed === true;
   // The challenge panel opens after talking to the guardian (or when a game in progress is resumed).
@@ -110,153 +117,195 @@ export default function Game({ session, onChange, onLeave }: Props) {
     );
   }
 
-  // ---- what the room shows and who is speaking
-  let mode: RoomMode = "guardian";
-  let dialogue: { speaker: string; text: string; actions?: ReactNode };
+  const floorNumber = session.objective_index + 1;
+  const roomName = session.rooms[session.objective_index];
 
-  if (!challenge || state === "AwaitingChallenge") {
-    mode = "preparing";
-    dialogue = { speaker: "Game Master", text: "Un momento… sto preparando la prossima stanza della Torre." };
-  } else if (evaluating) {
-    mode = "thinking";
-    dialogue = { speaker: "Guardiano", text: "Fermo lì. Metto alla prova il tuo codice…" };
-  } else if (state === "ShowingFeedback" && submission) {
-    mode = solved ? "open" : "guardian";
-    dialogue = {
-      speaker: "Guardiano",
-      text: (submission.feedback ?? "") + (solved ? " La porta è aperta: puoi salire." : ""),
-      actions: submission.next_action && (
-        <button disabled={busy} onClick={goOn}>
-          {CONTINUE_LABEL[submission.next_action]}
-        </button>
-      ),
-    };
-  } else if (!panelOpen) {
-    dialogue = {
-      speaker: "Game Master",
-      text: challenge.narrative,
-      actions: (
-        <>
-          <button onClick={() => setTalkedTo(challenge.id)}>Parla con il guardiano</button>
-          <span className="note">oppure raggiungilo con le frecce e premi Spazio</span>
-        </>
-      ),
-    };
-  } else if (submission?.status === "failed") {
-    dialogue = { speaker: "Guardiano", text: submission.feedback ?? "Qualcosa non ha funzionato. Riprova." };
-  } else {
-    dialogue = {
-      speaker: "Guardiano",
-      text: `Di qui non si passa senza superare la prova: «${challenge.title}». Scrivi il tuo codice qui sotto e fammelo vedere.`,
-    };
+  // ---- who is speaking, and what the room shows
+  let mode: RoomMode = "guardian";
+  let speech: { speaker: string; text: string; narration?: boolean; actions?: ReactNode } | null = null;
+
+  if (!preparing && challenge) {
+    if (evaluating) {
+      mode = "thinking";
+      speech = { speaker: "Guardiano", text: "Fermo lì. Metto alla prova il tuo codice…" };
+    } else if (state === "ShowingFeedback" && submission) {
+      mode = solved ? "open" : "guardian";
+      speech = {
+        speaker: "Guardiano",
+        text: (submission.feedback ?? "") + (solved ? " La porta è aperta: puoi salire." : ""),
+        actions: submission.next_action && (
+          <button disabled={busy} onClick={goOn}>
+            {CONTINUE_LABEL[submission.next_action]}
+          </button>
+        ),
+      };
+    } else if (!panelOpen) {
+      speech = {
+        speaker: "Game Master",
+        narration: true,
+        text: challenge.narrative,
+        actions: (
+          <>
+            <button onClick={() => setTalkedTo(challenge.id)}>Parla con il guardiano</button>
+            <span className="note">oppure raggiungilo con le frecce e premi Spazio</span>
+          </>
+        ),
+      };
+    } else if (submission?.status === "failed") {
+      speech = { speaker: "Guardiano", text: submission.feedback ?? "Qualcosa non ha funzionato. Riprova." };
+    } else {
+      speech = {
+        speaker: "Guardiano",
+        text: `Di qui non si passa senza superare la prova: «${challenge.title}». Scrivi il tuo codice nella pergamena e fammelo vedere.`,
+      };
+    }
   }
 
+  // The balloon starts next to the guardian's head, wherever the guardian is standing.
+  const guardian = guardianTile(mode);
+  const balloonPosition = {
+    left: `${(((guardian.x + 1) * TILE + 30) / SCENE_WIDTH) * 100}%`,
+    top: `${((guardian.y * TILE - 70) / SCENE_HEIGHT) * 100}%`,
+    right: panelOpen ? "41.5%" : "22%",
+  };
+
   return (
-    <div className="game">
-      <header>
-        <div>
-          <strong>Codexia</strong> · {session.learner_name}
-        </div>
-        <ol className="tower" aria-label="Piani della Torre">
-          {session.rooms.map((room, index) => (
-            <li
-              key={room}
-              className={index < session.objective_index ? "done" : index === session.objective_index ? "current" : ""}
-              aria-current={index === session.objective_index ? "step" : undefined}
-            >
-              <span className="floor">{index + 1}</span> {room}
-            </li>
-          ))}
-        </ol>
-        <button className="link" onClick={onLeave}>
-          Abbandona la partita
-        </button>
-      </header>
-
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-
+    <div className="screen">
       <div className="stage">
-        <TowerRoom key={session.objective_index} floor={session.objective_index} mode={mode} onTalk={handleTalk} onEnterDoor={handleEnterDoor} />
-        <DialogueBox speaker={dialogue.speaker} text={dialogue.text}>
-          {dialogue.actions}
-        </DialogueBox>
-      </div>
-
-      {challenge && panelOpen && (
-        <div className="columns">
-          <section aria-labelledby="challenge-title">
-            <p className="topic">
-              {session.objective?.title} · difficoltà {challenge.difficulty} di 3 ·{" "}
-              {challenge.source === "generated" ? "sfida generata dall'AI e verificata" : "sfida di riserva"}
+        {preparing ? (
+          <div className="loader" role="status">
+            <p className="loader-floor">
+              Piano {floorNumber} di {session.objectives_total}
             </p>
-            <h2 id="challenge-title">{challenge.title}</h2>
-            <p>{withInlineCode(challenge.prompt)}</p>
-
-            {challenge.hints_revealed.length > 0 && (
-              <div className="hints">
-                <h3>Indizi</h3>
-                <ol>
-                  {challenge.hints_revealed.map((hint) => (
-                    <li key={hint}>{withInlineCode(hint)}</li>
-                  ))}
-                </ol>
-              </div>
-            )}
-
-            {submission && state === "ShowingFeedback" && submission.total_count > 0 && (
-              <div className={`result ${submission.passed ? "passed" : "failed"}`} aria-live="polite">
-                <h3>
-                  Test superati: {submission.passed_count} su {submission.total_count}
-                </h3>
-                <ul className="cases">
-                  {submission.cases.map((testCase) => (
-                    <li key={testCase.name} className={testCase.outcome}>
-                      <span aria-hidden="true">{testCase.outcome === "passed" ? "✓" : "✗"}</span>{" "}
-                      <code>{testCase.name}</code>
-                      <span className="sr-only">{testCase.outcome === "passed" ? " superato" : " non superato"}</span>
-                      {testCase.message && <pre>{testCase.message}</pre>}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </section>
-
-          <section aria-label="Il tuo codice">
-            <label htmlFor="editor">Il tuo codice (Python)</label>
-            <textarea
-              id="editor"
-              value={code}
-              onChange={(event) => setCode(event.target.value)}
-              onKeyDown={handleEditorKey}
-              spellCheck={false}
-              rows={12}
-              readOnly={state !== "AwaitingSubmission"}
+            <h2>{roomName}</h2>
+            <div className="loader-steps" aria-hidden="true">
+              <span />
+              <span />
+              <span />
+              <span />
+              <span />
+            </div>
+            <p>Il Game Master sta preparando la stanza e la sfida…</p>
+          </div>
+        ) : (
+          <>
+            <TowerRoom
+              key={`${session.objective_index}-${challenge?.id}`}
+              floor={session.objective_index}
+              mode={mode}
+              attention={mode === "guardian" && !panelOpen}
+              onTalk={handleTalk}
+              onEnterDoor={handleEnterDoor}
             />
-            <p className="note">Tab inserisce quattro spazi. Premi Esc e poi Tab per uscire dall'editor.</p>
 
-            {state === "AwaitingSubmission" && (
-              <div className="actions">
-                <button disabled={busy || code.trim() === ""} onClick={() => act(() => api.submitCode(session.id, code))}>
-                  Mostra il codice al guardiano
-                </button>
-                <button
-                  className="secondary"
-                  disabled={busy || challenge.hints_revealed.length >= challenge.hints_total}
-                  onClick={() => act(() => api.requestHint(session.id))}
-                >
-                  Chiedi un indizio ({challenge.hints_revealed.length}/{challenge.hints_total})
-                </button>
-              </div>
+            {speech && (
+              <SpeechBubble
+                speaker={speech.speaker}
+                text={speech.text}
+                variant={speech.narration ? "caption" : "speech"}
+                style={speech.narration ? undefined : balloonPosition}
+              >
+                {speech.actions}
+              </SpeechBubble>
             )}
-            {evaluating && <p role="status">I test sono in esecuzione nella sandbox…</p>}
-          </section>
+
+            {challenge && panelOpen && (
+              <section className="panel" aria-labelledby="challenge-title">
+                <p className="topic">
+                  {session.objective?.title} · difficoltà {challenge.difficulty} di 3 ·{" "}
+                  {challenge.source === "generated" ? "sfida generata dall'AI e verificata" : "sfida di riserva"}
+                </p>
+                <h2 id="challenge-title">{challenge.title}</h2>
+                <p>{withInlineCode(challenge.prompt)}</p>
+
+                {challenge.hints_revealed.length > 0 && (
+                  <ol className="hints" aria-label="Indizi">
+                    {challenge.hints_revealed.map((hint) => (
+                      <li key={hint}>{withInlineCode(hint)}</li>
+                    ))}
+                  </ol>
+                )}
+
+                <label htmlFor="editor">Il tuo codice (Python)</label>
+                <textarea
+                  id="editor"
+                  value={code}
+                  onChange={(event) => setCode(event.target.value)}
+                  onKeyDown={handleEditorKey}
+                  spellCheck={false}
+                  readOnly={state !== "AwaitingSubmission"}
+                />
+                <p className="note">Tab inserisce quattro spazi. Premi Esc e poi Tab per uscire dall'editor.</p>
+
+                {state === "AwaitingSubmission" && (
+                  <div className="actions">
+                    <button disabled={busy || code.trim() === ""} onClick={() => act(() => api.submitCode(session.id, code))}>
+                      Mostra il codice al guardiano
+                    </button>
+                    <button
+                      className="secondary"
+                      disabled={busy || challenge.hints_revealed.length >= challenge.hints_total}
+                      onClick={() => act(() => api.requestHint(session.id))}
+                    >
+                      Chiedi un indizio ({challenge.hints_revealed.length}/{challenge.hints_total})
+                    </button>
+                  </div>
+                )}
+                {evaluating && <p role="status">I test sono in esecuzione nella sandbox…</p>}
+
+                {submission && state === "ShowingFeedback" && submission.total_count > 0 && (
+                  <div className={`result ${submission.passed ? "passed" : "failed"}`} aria-live="polite">
+                    <h3>
+                      Test superati: {submission.passed_count} su {submission.total_count}
+                    </h3>
+                    <ul className="cases">
+                      {submission.cases.map((testCase) => (
+                        <li key={testCase.name} className={testCase.outcome}>
+                          <span aria-hidden="true">{testCase.outcome === "passed" ? "✓" : "✗"}</span>{" "}
+                          <code>{testCase.name}</code>
+                          <span className="sr-only">{testCase.outcome === "passed" ? " superato" : " non superato"}</span>
+                          {testCase.message && <pre>{testCase.message}</pre>}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+              </section>
+            )}
+          </>
+        )}
+
+        <div className="hud">
+          <ol className="tower" aria-label="Piani della Torre">
+            {session.rooms.map((room, index) => (
+              <li
+                key={room}
+                title={room}
+                className={index < session.objective_index ? "done" : index === session.objective_index ? "current" : ""}
+                aria-current={index === session.objective_index ? "step" : undefined}
+              >
+                {index + 1}
+                <span className="sr-only"> {room}</span>
+              </li>
+            ))}
+          </ol>
+          <span className="hud-room">
+            {roomName} · {session.learner_name}
+          </span>
+          <button className="link" onClick={toggleFullscreen}>
+            Schermo intero
+          </button>
+          <button className="link" onClick={onLeave}>
+            Abbandona
+          </button>
         </div>
-      )}
+
+        {error && (
+          <p className="error toast" role="alert">
+            {error}
+          </p>
+        )}
+      </div>
     </div>
   );
 }
