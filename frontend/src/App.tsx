@@ -12,7 +12,8 @@ export default function App() {
 
   // On load, resume the game saved in this browser, if any.
   useEffect(() => {
-    const savedId = localStorage.getItem(SAVED_SESSION_KEY);
+    // A link like /?session=<id> opens that game directly (handy to continue on another browser).
+    const savedId = new URLSearchParams(window.location.search).get("session") ?? localStorage.getItem(SAVED_SESSION_KEY);
     if (!savedId) {
       setLoading(false);
       return;
