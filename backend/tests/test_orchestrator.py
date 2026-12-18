@@ -119,12 +119,15 @@ def test_sandbox_breakdown_does_not_block_the_session(orchestrator, sandbox):
     assert orchestrator.get_snapshot(session_id).state == "ShowingFeedback"
 
 
-def test_interrupted_evaluations_are_released_at_startup(orchestrator):
+def test_interrupted_work_is_released_at_startup(orchestrator):
     session_id = orchestrator.start_session("Ada")
     orchestrator.submit(session_id, "code", "key-0001")  # queued, never evaluated (simulated crash)
 
-    assert orchestrator.recover_interrupted_evaluations() == 1
+    waiting_id = orchestrator.start_session("Bob", prepare_now=False)  # challenge never prepared (simulated crash)
+
+    assert orchestrator.recover_interrupted_work() == 2
     assert orchestrator.get_snapshot(session_id).state == "AwaitingSubmission"
+    assert orchestrator.get_snapshot(waiting_id).state == "AwaitingSubmission"
 
 
 def test_hints_are_revealed_one_at_a_time_and_only_while_solving(orchestrator, sandbox):

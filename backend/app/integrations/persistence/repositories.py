@@ -28,6 +28,9 @@ class SessionRepository:
             raise RecordNotFound(f"session {session_id} not found")
         return record
 
+    def ids_in_state(self, state: str) -> list[str]:
+        return list(self._db.scalars(select(SessionRecord.id).where(SessionRecord.state == state)).all())
+
 
 class ChallengeRepository:
     def __init__(self, db: Session):

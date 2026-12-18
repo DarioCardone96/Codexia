@@ -13,7 +13,7 @@ class FallbackChallengeSource:
     def __init__(self, challenges: tuple[ChallengeSpec, ...] = FALLBACK_CHALLENGES):
         self._challenges = challenges
 
-    def get_challenge(self, objective: CurriculumObjective, difficulty: int, used_keys: set[str]) -> ChallengeSpec:
+    def get_challenge(self, objective: CurriculumObjective, difficulty: int, used_keys: set[str], session_id: str = "") -> ChallengeSpec:
         """Return the curated challenge of this topic whose difficulty is closest to the requested one.
 
         Challenges the learner has already seen are avoided when an alternative exists.
@@ -27,7 +27,7 @@ class FallbackChallengeSource:
 
 
 class CuratedStoryteller:
-    def introduce(self, objective: CurriculumObjective, learner_name: str) -> str:
+    def introduce(self, objective: CurriculumObjective, learner_name: str, session_id: str = "") -> str:
         return f"{objective.room}. {objective.story}"
 
     def conclude(self, learner_name: str) -> str:
@@ -38,7 +38,7 @@ class CuratedStoryteller:
 
 
 class TemplateFeedbackWriter:
-    def explain(self, challenge_title: str, challenge_prompt: str, code: str, result: SandboxResult) -> str:
+    def explain(self, challenge_title: str, challenge_prompt: str, code: str, result: SandboxResult, session_id: str = "") -> str:
         if result.status == "timeout":
             return (
                 "Il tuo codice non ha terminato entro il tempo limite. "

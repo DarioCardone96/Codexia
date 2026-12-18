@@ -18,6 +18,7 @@ from app.domain.curriculum import CURRICULUM, CurriculumObjective
 from app.domain.session_state import InvalidTransition, SessionEvent, SessionState, next_state
 from app.integrations.persistence.models import ChallengeRecord, SessionRecord, SubmissionRecord, new_id, now
 from app.integrations.persistence.unit_of_work import UnitOfWork
+from app.observability.events import EventPublisher, GameEvent
 from app.orchestration.ports import ChallengeSource, FeedbackWriter, SandboxError, SandboxRunner, Storyteller
 from app.orchestration.snapshot import CaseView, ChallengeView, ObjectiveView, SessionSnapshot, SubmissionView
 
@@ -30,6 +31,7 @@ class GameOrchestrator:
         storyteller: Storyteller,
         feedback_writer: FeedbackWriter,
         sandbox: SandboxRunner,
+        events: EventPublisher | None = None,
         curriculum: tuple[CurriculumObjective, ...] = CURRICULUM,
     ):
         self._unit_of_work = unit_of_work
@@ -37,12 +39,17 @@ class GameOrchestrator:
         self._storyteller = storyteller
         self._feedback_writer = feedback_writer
         self._sandbox = sandbox
+        self._events = events or EventPublisher()
         self._curriculum = curriculum
 
     # ------------------------------------------------------------ commands
 
-    def start_session(self, learner_name: str) -> str:
-        """Create a session on the first topic and prepare its first challenge."""
+    def start_session(self, learner_name: str, prepare_now: bool = True) -> str:
+        """Create a session on the first topic and prepare its first challenge.
+
+        With prepare_now=False the caller runs prepare_challenge() later (the API does it in the
+        background, because generating a challenge with the AI can take several seconds).
+        """
         session_id = new_id()
         with self._unit_of_work() as uow:
             uow.sessions.add(
@@ -57,7 +64,9 @@ class GameOrchestrator:
                 )
             )
             uow.commit()
-        self._prepare_challenge(session_id)
+        self._publish("SessionStarted", session_id)
+        if prepare_now:
+            self.prepare_challenge(session_id)
         return session_id
 
     def request_hint(self, session_id: str) -> None:
@@ -67,9 +76,12 @@ class GameOrchestrator:
             if session.state != SessionState.AWAITING_SUBMISSION.value:
                 raise InvalidTransition(f"a hint cannot be requested while the session is in state {session.state}")
             challenge = uow.challenges.get(session.current_challenge_id)
-            if session.hints_used < len(challenge.hints):
-                session.hints_used += 1
-                uow.commit()
+            if session.hints_used >= len(challenge.hints):
+                return
+            session.hints_used += 1
+            hints_used = session.hints_used
+            uow.commit()
+        self._publish("HintRevealed", session_id, hints_used=hints_used)
 
     def submit(self, session_id: str, code: str, idempotency_key: str) -> tuple[str, bool]:
         """Register a submission and queue its evaluation.
@@ -95,7 +107,8 @@ class GameOrchestrator:
             )
             uow.submissions.add(submission)
             uow.commit()
-            return submission.id, True
+        self._publish("SubmissionReceived", session_id, submission_id=submission.id)
+        return submission.id, True
 
     def evaluate(self, submission_id: str) -> None:
         """Run a queued submission in the sandbox and record the outcome. Runs in the background."""
@@ -106,6 +119,7 @@ class GameOrchestrator:
             challenge = uow.challenges.get(submission.challenge_id)
             code, tests = submission.code, challenge.tests
             title, prompt = challenge.title, challenge.prompt
+            session_id = submission.session_id
             submission.status = "running"
             uow.commit()
 
@@ -116,7 +130,7 @@ class GameOrchestrator:
             return
 
         # The tests have decided. The feedback writer only explains their outcome.
-        feedback = self._feedback_writer.explain(title, prompt, code, result)
+        feedback = self._feedback_writer.explain(title, prompt, code, result, session_id)
 
         with self._unit_of_work() as uow:
             submission = uow.submissions.get(submission_id)
@@ -141,9 +155,24 @@ class GameOrchestrator:
             submission.completed_at = now()
             self._apply(session, SessionEvent.EVALUATED)
             uow.commit()
+        self._publish(
+            "AttemptEvaluated",
+            session_id,
+            submission_id=submission_id,
+            status=result.status,
+            passed=result.all_passed,
+            tests_passed=result.passed,
+            tests_total=result.total,
+            attempts=evidence.attempts,
+            hints_used=evidence.hints_used,
+            next_action=action.kind.value,
+            next_difficulty=action.difficulty,
+            reason=action.reason,
+        )
 
-    def continue_session(self, session_id: str) -> None:
+    def continue_session(self, session_id: str, prepare_now: bool = True) -> None:
         """Leave the feedback screen, applying the action chosen by the adaptation strategy."""
+        completed = False
         with self._unit_of_work() as uow:
             session = uow.sessions.get(session_id, for_update=True)
 
@@ -162,21 +191,32 @@ class GameOrchestrator:
                 elif session.objective_index + 1 >= len(self._curriculum):
                     session.closing_narrative = self._storyteller.conclude(session.learner_name)
                     self._apply(session, SessionEvent.FINISH)
+                    completed = True
                 else:
                     session.objective_index += 1
                     session.difficulty = submission.next_difficulty
                     self._apply(session, SessionEvent.NEW_CHALLENGE)
                 uow.commit()
 
-        self._prepare_challenge(session_id)
+        if completed:
+            self._publish("SessionCompleted", session_id)
+        elif prepare_now:
+            self.prepare_challenge(session_id)
 
-    def recover_interrupted_evaluations(self) -> int:
-        """Called at start-up: evaluations cut short by a crash are released, so no session stays blocked."""
+    def recover_interrupted_work(self) -> int:
+        """Called at start-up: work cut short by a crash is released, so no session stays blocked.
+
+        Unfinished evaluations are abandoned (the learner can submit again) and
+        challenges that were being prepared are prepared again.
+        """
         with self._unit_of_work() as uow:
             submission_ids = [submission.id for submission in uow.submissions.list_unfinished()]
+            waiting_session_ids = uow.sessions.ids_in_state(SessionState.AWAITING_CHALLENGE.value)
         for submission_id in submission_ids:
             self._abandon_evaluation(submission_id)
-        return len(submission_ids)
+        for session_id in waiting_session_ids:
+            self.prepare_challenge(session_id)
+        return len(submission_ids) + len(waiting_session_ids)
 
     # -------------------------------------------------------------- queries
 
@@ -225,8 +265,15 @@ class GameOrchestrator:
         """The single place where the session state changes: always through the state machine."""
         session.state = next_state(SessionState(session.state), event).value
 
-    def _prepare_challenge(self, session_id: str) -> None:
-        """Get story and challenge for the current topic and publish them to the learner."""
+    def _publish(self, event_type: str, session_id: str, **payload) -> None:
+        """Announce what just happened to the observers (always after the state has been saved)."""
+        self._events.publish(GameEvent(type=event_type, session_id=session_id, payload=payload))
+
+    def prepare_challenge(self, session_id: str) -> None:
+        """Get story and challenge for the current topic and publish them to the learner.
+
+        Does nothing unless the session is waiting for a challenge, so calling it twice is harmless.
+        """
         with self._unit_of_work() as uow:
             session = uow.sessions.get(session_id)
             if session.state != SessionState.AWAITING_CHALLENGE.value:
@@ -237,8 +284,8 @@ class GameOrchestrator:
             used_keys = uow.challenges.keys_for_session(session_id)
 
         # Slow part (it will involve the AI agents): no transaction is open here.
-        spec = self._challenge_source.get_challenge(objective, difficulty, used_keys)
-        narrative = self._storyteller.introduce(objective, learner_name)
+        spec = self._challenge_source.get_challenge(objective, difficulty, used_keys, session_id)
+        narrative = self._storyteller.introduce(objective, learner_name, session_id)
 
         with self._unit_of_work() as uow:
             session = uow.sessions.get(session_id, for_update=True)
@@ -265,6 +312,10 @@ class GameOrchestrator:
             session.hints_used = 0
             self._apply(session, SessionEvent.CHALLENGE_READY)
             uow.commit()
+        self._publish(
+            "ChallengePublished", session_id,
+            objective_id=spec.objective_id, difficulty=spec.difficulty, source=spec.source, challenge_key=spec.key,
+        )
 
     def _abandon_evaluation(self, submission_id: str) -> None:
         """The sandbox gave no verdict: mark the job as failed and let the learner submit again."""
@@ -276,7 +327,9 @@ class GameOrchestrator:
             submission.completed_at = now()
             if session.state == SessionState.EVALUATION_IN_PROGRESS.value:
                 self._apply(session, SessionEvent.EVALUATION_FAILED)
+            session_id = session.id
             uow.commit()
+        self._publish("EvaluationAbandoned", session_id, submission_id=submission_id)
 
 
 def _result_to_json(result: SandboxResult) -> dict:

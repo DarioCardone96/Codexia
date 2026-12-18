@@ -18,8 +18,11 @@ def _session_response(orchestrator: GameOrchestrator, session_id: str) -> Sessio
 
 
 @router.post("", response_model=SessionResponse, status_code=status.HTTP_201_CREATED)
-def start_session(request: StartSessionRequest, orchestrator: Orchestrator):
-    session_id = orchestrator.start_session(request.learner_name.strip())
+def start_session(request: StartSessionRequest, background_tasks: BackgroundTasks, orchestrator: Orchestrator):
+    """Create the session and answer immediately; story and challenge are prepared in the background
+    (the AI agents can take several seconds). The client polls until the challenge is ready."""
+    session_id = orchestrator.start_session(request.learner_name.strip(), prepare_now=False)
+    background_tasks.add_task(orchestrator.prepare_challenge, session_id)
     return _session_response(orchestrator, session_id)
 
 
@@ -53,6 +56,7 @@ def submit_code(
 
 
 @router.post("/{session_id}/continue", response_model=SessionResponse)
-def continue_session(session_id: str, orchestrator: Orchestrator):
-    orchestrator.continue_session(session_id)
+def continue_session(session_id: str, background_tasks: BackgroundTasks, orchestrator: Orchestrator):
+    orchestrator.continue_session(session_id, prepare_now=False)
+    background_tasks.add_task(orchestrator.prepare_challenge, session_id)
     return _session_response(orchestrator, session_id)

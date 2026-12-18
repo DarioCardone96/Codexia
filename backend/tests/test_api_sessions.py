@@ -21,7 +21,8 @@ def test_full_turn_through_the_api(client, sandbox):
 
     created = client.post("/api/sessions", json={"learner_name": "Ada"})
     assert created.status_code == 201
-    session = created.json()
+    # The challenge is prepared in the background (in tests: right after the response).
+    session = client.get(f"/api/sessions/{created.json()['id']}").json()
     assert session["state"] == "AwaitingSubmission"
     # What the learner must not see is never sent to the browser.
     assert "tests" not in session["challenge"]
@@ -40,7 +41,8 @@ def test_full_turn_through_the_api(client, sandbox):
     assert after["last_submission"]["status"] == "completed"
     assert after["last_submission"]["passed"] is True
 
-    continued = client.post(f"{url}/continue").json()
+    client.post(f"{url}/continue")
+    continued = client.get(url).json()
     assert continued["state"] == "AwaitingSubmission"
     assert continued["objective"]["id"] == "conditionals"
 
