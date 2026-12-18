@@ -23,7 +23,7 @@ services:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-codexia}:${POSTGRES_PASSWORD:-codexia}@db:5432/${POSTGRES_DB:-codexia}
       LLM_PROVIDER: ${LLM_PROVIDER:-mock}
       OLLAMA_BASE_URL: http://ollama:11434
-      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5-coder:3b}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5-coder:7b}
       SANDBOX_IMAGE: codexia-sandbox:latest
     volumes:
       # Lets the backend ask Docker to start the sandbox containers.
@@ -60,6 +60,17 @@ services:
     profiles: ["ollama"]
     volumes:
       - ollama-data:/root/.ollama
+
+  # Downloads the model on first start (it is kept in the "ollama-data" volume), then exits.
+  ollama-pull:
+    image: ollama/ollama:latest
+    profiles: ["ollama"]
+    depends_on:
+      - ollama
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["ollama", "pull", "${OLLAMA_MODEL:-qwen2.5-coder:7b}"]
+    restart: "no"
 
 volumes:
   db-data:
