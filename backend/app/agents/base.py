@@ -61,12 +61,13 @@ class Agent(ABC, Generic[ContextT, ResultT]):
                 response = self._llm.generate(request)
             except LlmError as error:
                 # The provider is not answering: regenerating would not help.
-                self._record(session_id, attempt, "error", started, reasons=[str(error)])
+                self._record(session_id, attempt, "error", _elapsed_ms(started), reasons=[str(error)])
                 return None
+            latency_ms = _elapsed_ms(started)  # time spent waiting for the model only, without validation
 
             verdict, result = self.validate(response.text, context)
             self._record(
-                session_id, attempt, "accepted" if verdict.accepted else "rejected", started,
+                session_id, attempt, "accepted" if verdict.accepted else "rejected", latency_ms,
                 failed_check=verdict.failed_check, reasons=verdict.reasons, excerpt=response.text,
             )
             if verdict.accepted:
@@ -105,7 +106,7 @@ class Agent(ABC, Generic[ContextT, ResultT]):
         problems = "\n".join(f"- {reason}" for reason in rejection_reasons[:6])
         return f"{prompt}\n\nYour previous answer was rejected for these reasons. Fix them:\n{problems}"
 
-    def _record(self, session_id, attempt, outcome, started, failed_check=None, reasons=None, excerpt="") -> None:
+    def _record(self, session_id, attempt, outcome, latency_ms, failed_check=None, reasons=None, excerpt="") -> None:
         self._log.record(
             AgentInteraction(
                 session_id=session_id,
@@ -115,9 +116,13 @@ class Agent(ABC, Generic[ContextT, ResultT]):
                 prompt_version=self.prompt_version,
                 attempt=attempt,
                 outcome=outcome,
-                latency_ms=int((time.perf_counter() - started) * 1000),
+                latency_ms=latency_ms,
                 failed_check=failed_check,
                 reasons=list(reasons or []),
                 response_excerpt=excerpt[:2000],
             )
         )
+
+
+def _elapsed_ms(started: float) -> int:
+    return int((time.perf_counter() - started) * 1000)

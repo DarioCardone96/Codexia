@@ -124,7 +124,8 @@ export default function Game({ session, onChange, onLeave }: Props) {
         <div className="columns">
           <section aria-labelledby="challenge-title">
             <p className="topic">
-              {session.objective?.title} · difficoltà {challenge.difficulty} di 3
+              {session.objective?.title} · difficoltà {challenge.difficulty} di 3 ·{" "}
+              {challenge.source === "generated" ? "sfida generata dall'AI e verificata" : "sfida di riserva"}
             </p>
             <p className="narrative">{challenge.narrative}</p>
             <h2 id="challenge-title">{challenge.title}</h2>

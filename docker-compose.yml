@@ -69,7 +69,8 @@ services:
       - ollama
     environment:
       OLLAMA_HOST: http://ollama:11434
-    entrypoint: ["ollama", "pull", "${OLLAMA_MODEL:-qwen2.5-coder:7b}"]
+    # Retries until the Ollama server is ready to accept the request.
+    entrypoint: ["sh", "-c", "until ollama pull ${OLLAMA_MODEL:-qwen2.5-coder:7b}; do sleep 3; done"]
     restart: "no"
 
 volumes:

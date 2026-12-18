@@ -33,22 +33,46 @@ docker compose up -d --build
 | Game     | http://localhost:3000        |
 | API docs | http://localhost:8000/docs   |
 
-By default the backend uses a deterministic **mock** LLM provider, so no model is
-required. To use a local model with Ollama, set `LLM_PROVIDER=ollama` in `.env`
-(see `.env.example`) and start with `docker compose --profile ollama up -d --build`.
+By default the backend uses a deterministic **mock** LLM provider, so no model and
+no GPU are required: the whole pipeline (agents, guardrails, sandbox verification)
+still runs. Stop everything with `docker compose down` (add `-v` to also delete the data).
 
-Stop everything with `docker compose down` (add `-v` to also delete the database).
+### With a real local model (Ollama)
 
-## Tests
+Create a `.env` file (see `.env.example`) containing `LLM_PROVIDER=ollama`, then:
 
 ```bash
-docker compose run --rm backend pytest
+# CPU only
+docker compose --profile ollama up -d --build
+# with an NVIDIA GPU
+docker compose -f docker-compose.yml -f docker-compose.gpu.yml --profile ollama up -d --build
 ```
+
+The first start downloads the model (`qwen2.5-coder:7b`, about 4.7 GB) into a Docker
+volume. Change model with `OLLAMA_MODEL` in `.env`.
+
+## Tests and evaluation
+
+```bash
+# automated tests (no model, no database and no Docker needed inside them)
+docker compose run --rm --no-deps backend pytest
+
+# evaluation harness: runs the agents on a fixed set of cases and reports
+# how often their output passes the guardrails, and how long the model takes
+docker compose run --rm backend python -m app.harness
+```
+
+## Traceability
+
+| URL | Content |
+|-----|---------|
+| `GET /api/sessions/{id}/audit` | every game event and agent interaction of a session, with the guardrail that rejected an output and when the fallback was used |
+| `GET /api/metrics` | provider in use, circuit breaker state, counters, per-agent outcomes and latency |
 
 ## Repository layout
 
 | Folder      | Content                                                        |
 |-------------|----------------------------------------------------------------|
 | `frontend/` | React + TypeScript client (Vite), served by nginx              |
-| `backend/`  | FastAPI modular monolith: API, orchestration, domain, integrations |
+| `backend/`  | FastAPI modular monolith: API, orchestration, domain, agents, guardrails, integrations |
 | `sandbox/`  | Image of the isolated runner that executes the tests           |
