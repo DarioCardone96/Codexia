@@ -1,48 +1,87 @@
-import { useEffect, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
+import { ApiError, Session, api } from "./api";
+import Game from "./Game";
 
-type Health = {
-  status: "ok" | "degraded";
-  database: "up" | "down";
-  llm_provider: string;
-};
+const SAVED_SESSION_KEY = "codexia.sessionId";
 
 export default function App() {
-  const [health, setHealth] = useState<Health | null>(null);
-  const [error, setError] = useState(false);
+  const [session, setSession] = useState<Session | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [name, setName] = useState("");
 
+  // On load, resume the game saved in this browser, if any.
   useEffect(() => {
-    fetch("/api/health")
-      .then((response) => {
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        return response.json();
+    const savedId = localStorage.getItem(SAVED_SESSION_KEY);
+    if (!savedId) {
+      setLoading(false);
+      return;
+    }
+    api
+      .getSession(savedId)
+      .then(setSession)
+      .catch((problem) => {
+        if (problem instanceof ApiError && problem.status === 404) localStorage.removeItem(SAVED_SESSION_KEY);
+        else setError("Il server non risponde. Controlla che Codexia sia avviato e ricarica la pagina.");
       })
-      .then(setHealth)
-      .catch(() => setError(true));
+      .finally(() => setLoading(false));
   }, []);
 
-  return (
-    <main>
-      <h1>Codexia</h1>
-      <p>La Torre degli Algoritmi: impara a programmare, una stanza alla volta.</p>
+  async function start(event: FormEvent) {
+    event.preventDefault();
+    setError(null);
+    setLoading(true);
+    try {
+      const created = await api.startSession(name.trim());
+      localStorage.setItem(SAVED_SESSION_KEY, created.id);
+      setSession(created);
+    } catch {
+      setError("Non è stato possibile iniziare la partita. Riprova tra poco.");
+    } finally {
+      setLoading(false);
+    }
+  }
 
-      <section aria-live="polite">
-        <h2>Stato del sistema</h2>
-        {error && <p className="bad">Il backend non risponde.</p>}
-        {!error && !health && <p>Controllo in corso…</p>}
-        {health && (
-          <ul>
-            <li>
-              Backend: <strong className={health.status === "ok" ? "good" : "bad"}>{health.status}</strong>
-            </li>
-            <li>
-              Database: <strong className={health.database === "up" ? "good" : "bad"}>{health.database}</strong>
-            </li>
-            <li>
-              Provider LLM: <strong>{health.llm_provider}</strong>
-            </li>
-          </ul>
-        )}
-      </section>
+  function leave() {
+    localStorage.removeItem(SAVED_SESSION_KEY);
+    setSession(null);
+    setName("");
+  }
+
+  if (session) return <Game session={session} onChange={setSession} onLeave={leave} />;
+
+  return (
+    <main className="start">
+      <h1>Codexia</h1>
+      <p className="subtitle">La Torre degli Algoritmi</p>
+      <p>
+        Cinque piani, cinque argomenti di Python. A ogni piano una sfida di programmazione: scrivi il codice, i test
+        decidono se la porta si apre.
+      </p>
+      {loading ? (
+        <p role="status">Caricamento…</p>
+      ) : (
+        <form onSubmit={start}>
+          <label htmlFor="name">Come ti chiami, viaggiatore?</label>
+          <input
+            id="name"
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            maxLength={40}
+            placeholder="Il tuo soprannome"
+            autoFocus
+            required
+          />
+          <button type="submit" disabled={name.trim() === ""}>
+            Entra nella Torre
+          </button>
+        </form>
+      )}
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
     </main>
   );
 }
