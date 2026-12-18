@@ -1,0 +1,59 @@
+name: codexia
+
+services:
+  # Relational database: sessions, game state, challenges, submissions, audit log.
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-codexia}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-codexia}
+      POSTGRES_DB: ${POSTGRES_DB:-codexia}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Backend: modular monolith (API -> orchestration -> domain -> integrations).
+  backend:
+    build: ./backend
+    environment:
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-codexia}:${POSTGRES_PASSWORD:-codexia}@db:5432/${POSTGRES_DB:-codexia}
+      LLM_PROVIDER: ${LLM_PROVIDER:-mock}
+      OLLAMA_BASE_URL: http://ollama:11434
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5-coder:3b}
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+
+  # Frontend: static React build served by nginx, which also proxies /api to the backend.
+  frontend:
+    build: ./frontend
+    depends_on:
+      - backend
+    ports:
+      - "3000:80"
+
+  # Sandbox image. This service only builds the image and exits: the real
+  # sandbox containers are ephemeral, created on demand for each code run.
+  sandbox:
+    build: ./sandbox
+    image: codexia-sandbox:latest
+    network_mode: none
+    entrypoint: ["python", "-c", "print('codexia-sandbox image ready')"]
+    restart: "no"
+
+  # Local LLM. Optional: enabled only with "--profile ollama".
+  ollama:
+    image: ollama/ollama:latest
+    profiles: ["ollama"]
+    volumes:
+      - ollama-data:/root/.ollama
+
+volumes:
+  db-data:
+  ollama-data:
