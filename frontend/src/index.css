@@ -1,21 +1,673 @@
+:root {
+  --bg: #0d0b14;
+  --panel: #1e1b2e;
+  --border: #3a3556;
+  --text: #ece9f5;
+  --muted: #b3aecb;
+  --accent: #f2c14e;
+  --good: #7ddc9a;
+  --bad: #ff9c9c;
+  --ink: #1a1420;
+  --paper: #fbf7ec;
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
 body {
   margin: 0;
   font-family: system-ui, sans-serif;
-  background: #14121f;
-  color: #ece9f5;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.55;
 }
 
-main {
-  max-width: 40rem;
-  margin: 4rem auto;
+h1,
+h2,
+h3 {
+  line-height: 1.25;
+}
+
+code,
+pre,
+textarea {
+  font-family: ui-monospace, Consolas, "Cascadia Code", monospace;
+}
+
+code {
+  background: rgba(127, 127, 160, 0.25);
+  padding: 0.1em 0.35em;
+  border-radius: 0.25em;
+}
+
+button {
+  font: inherit;
+  font-weight: 600;
+  padding: 0.55em 1em;
+  border: 2px solid var(--accent);
+  border-radius: 0.45em;
+  background: var(--accent);
+  color: #1a1608;
+  cursor: pointer;
+}
+
+button.secondary {
+  background: transparent;
+  color: var(--accent);
+}
+
+button.link {
+  background: none;
+  border: none;
+  color: var(--muted);
+  text-decoration: underline;
+  padding: 0.2em 0.3em;
+  font-weight: 400;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+:focus-visible {
+  outline: 3px solid #ffffff;
+  outline-offset: 2px;
+}
+
+.error {
+  color: var(--bad);
+  border: 1px solid var(--bad);
+  border-radius: 0.4em;
+  padding: 0.5em 0.75em;
+}
+
+.note {
+  margin: 0.3em 0 0;
+  font-size: 0.8em;
+  color: var(--muted);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6em;
+  margin-top: 0.8em;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* ---------- start and end screens ---------- */
+
+.start {
+  max-width: 34rem;
+  margin: 12vh auto 0;
   padding: 0 1.5rem;
-  line-height: 1.6;
 }
 
-.good {
-  color: #7ddc9a;
+.start h1 {
+  font-size: 2.6rem;
+  margin-bottom: 0;
+  color: var(--accent);
 }
 
-.bad {
-  color: #ff8f8f;
+.subtitle {
+  margin-top: 0;
+  color: var(--muted);
+  font-size: 1.2rem;
+}
+
+.start form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-top: 2rem;
+}
+
+input {
+  font: inherit;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text);
+}
+
+.heroes {
+  display: flex;
+  gap: 1rem;
+  margin: 0.6rem 0;
+  padding: 0;
+  border: none;
+}
+
+.heroes legend {
+  padding: 0;
+  margin-bottom: 0.4rem;
+  font-weight: 600;
+}
+
+.heroes label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin: 0;
+  padding: 0.4rem 1rem 0.6rem;
+  border: 2px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel);
+  cursor: pointer;
+}
+
+.heroes label.selected {
+  border-color: var(--accent);
+  background: #2c2744;
+}
+
+.heroes label:focus-within {
+  outline: 3px solid #ffffff;
+  outline-offset: 2px;
+}
+
+.heroes canvas {
+  width: 5rem;
+  height: 6.25rem;
+}
+
+/* ---------- game: a 16:9 scene that fills the window ---------- */
+
+.screen {
+  position: fixed;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #000;
+  overflow: hidden;
+}
+
+.stage {
+  position: relative;
+  /* the largest 16:9 rectangle that fits the window */
+  width: min(100vw, 177.78vh);
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: var(--bg);
+  /* every size inside the scene is in "em", so text and boxes grow with the scene */
+  font-size: clamp(10px, min(1.25vw, 2.22vh), 28px);
+}
+
+.room {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.room:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
+}
+
+/* ---------- loading screen between rooms ---------- */
+
+.loader {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  background: radial-gradient(circle at 50% 40%, #2a2444 0%, #0d0b14 70%);
+}
+
+.loader h2 {
+  margin: 0.1em 0 0.8em;
+  font-size: 2.6em;
+  color: var(--accent);
+}
+
+.loader-floor {
+  margin: 0;
+  font-size: 1.1em;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+/* five steps lighting up one after the other, like climbing a staircase */
+.loader-steps {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5em;
+  height: 5em;
+  margin-bottom: 1.2em;
+}
+
+.loader-steps span {
+  width: 1.6em;
+  background: var(--accent);
+  border-radius: 0.2em 0.2em 0 0;
+  opacity: 0.2;
+  animation: climb 1.5s infinite;
+}
+
+.loader-steps span:nth-child(1) { height: 20%; }
+.loader-steps span:nth-child(2) { height: 40%; animation-delay: 0.15s; }
+.loader-steps span:nth-child(3) { height: 60%; animation-delay: 0.3s; }
+.loader-steps span:nth-child(4) { height: 80%; animation-delay: 0.45s; }
+.loader-steps span:nth-child(5) { height: 100%; animation-delay: 0.6s; }
+
+@keyframes climb {
+  0%, 60%, 100% { opacity: 0.2; }
+  30% { opacity: 1; }
+}
+
+/* ---------- comic balloons ---------- */
+
+.bubble {
+  position: absolute;
+  max-height: 74%;
+  overflow-y: auto;
+  padding: 1em 1.2em 0.9em;
+  background: var(--paper);
+  color: var(--ink);
+  border: 0.22em solid var(--ink);
+  box-shadow: 0.3em 0.4em 0 rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+  /* slightly see-through, so the room stays visible behind; solid again when pointed at or used */
+  opacity: 0.82;
+  transition: opacity 0.15s;
+}
+
+.bubble:hover,
+.bubble:focus-within {
+  opacity: 1;
+}
+
+.bubble p {
+  margin: 0;
+  font-size: 1.05em;
+}
+
+.bubble .speaker {
+  display: block;
+  margin-bottom: 0.2em;
+  font-size: 0.8em;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #8a4b12;
+}
+
+.bubble .note {
+  color: #4a4358;
+  margin: 0;
+}
+
+.bubble .actions button {
+  border-color: var(--ink);
+}
+
+/* what the guardian says: rounded balloon with a tail pointing at its head */
+.bubble.speech {
+  border-radius: 1.6em;
+  overflow: visible;
+}
+
+.bubble.speech > p:not(.sr-only) {
+  max-height: 22em;
+  overflow-y: auto;
+}
+
+.bubble.speech::before,
+.bubble.speech::after {
+  content: "";
+  position: absolute;
+  top: 2.2em;
+  border-style: solid;
+}
+
+.bubble.speech::before {
+  left: -1.9em;
+  border-width: 0.7em 1.8em 0.7em 0;
+  border-color: transparent var(--ink) transparent transparent;
+}
+
+.bubble.speech::after {
+  left: -1.35em;
+  top: 2.34em;
+  border-width: 0.56em 1.45em 0.56em 0;
+  border-color: transparent var(--paper) transparent transparent;
+}
+
+/* the Game Master's narration: a caption box, as in comics */
+.bubble.caption {
+  top: 5%;
+  left: 36%;
+  right: 4%;
+  background: #fdf0b8;
+  border-radius: 0.3em;
+}
+
+.caret {
+  animation: blink 0.8s steps(1) infinite;
+}
+
+@keyframes blink {
+  50% { opacity: 0; }
+}
+
+/* ---------- challenge panel (the "parchment" on the right) ---------- */
+
+.panel {
+  position: absolute;
+  top: 3%;
+  right: 1.5%;
+  bottom: 3%;
+  width: 38.5%;
+  display: flex;
+  flex-direction: column;
+  padding: 1.1em 1.3em;
+  overflow-y: auto;
+  background: rgba(24, 21, 38, 0.95);
+  border: 0.15em solid var(--border);
+  border-radius: 0.8em;
+  box-shadow: 0 0.6em 2em rgba(0, 0, 0, 0.5);
+}
+
+.panel h2 {
+  margin: 0.2em 0 0.3em;
+  font-size: 1.45em;
+}
+
+.panel h3 {
+  margin: 0.5em 0 0.2em;
+  font-size: 1.05em;
+}
+
+.panel p {
+  margin: 0.3em 0;
+}
+
+.topic {
+  color: var(--accent);
+  font-size: 0.75em;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.hints {
+  margin: 0.4em 0;
+  padding: 0.5em 0.8em 0.5em 2em;
+  background: rgba(242, 193, 78, 0.12);
+  border-left: 0.25em solid var(--accent);
+  border-radius: 0 0.4em 0.4em 0;
+}
+
+label {
+  margin-top: 0.6em;
+  font-weight: 600;
+}
+
+textarea {
+  flex: 1 0 11em;
+  width: 100%;
+  margin-top: 0.3em;
+  padding: 0.7em;
+  font-size: 0.95em;
+  line-height: 1.5;
+  tab-size: 4;
+  background: #0f0d18;
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 0.4em;
+  resize: none;
+}
+
+.result {
+  margin-top: 0.8em;
+  padding: 0.2em 0.9em 0.5em;
+  border-left: 0.25em solid var(--bad);
+  background: #141120;
+  border-radius: 0 0.4em 0.4em 0;
+}
+
+.result.passed {
+  border-left-color: var(--good);
+}
+
+.cases {
+  list-style: none;
+  margin: 0.3em 0;
+  padding: 0;
+}
+
+.cases li.passed {
+  color: var(--good);
+}
+
+.cases li.failed {
+  color: var(--bad);
+}
+
+.cases pre {
+  margin: 0.2em 0 0.5em 1.4em;
+  white-space: pre-wrap;
+  color: var(--text);
+  font-size: 0.85em;
+}
+
+/* ---------- bar at the bottom of the scene ---------- */
+
+.hud {
+  position: absolute;
+  left: 1.5%;
+  bottom: 2%;
+  display: flex;
+  align-items: center;
+  gap: 0.9em;
+  padding: 0.35em 0.9em;
+  background: rgba(13, 11, 20, 0.82);
+  border-radius: 999px;
+  font-size: 0.9em;
+}
+
+.tower {
+  display: flex;
+  gap: 0.35em;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.tower li {
+  display: grid;
+  place-items: center;
+  width: 1.9em;
+  height: 1.9em;
+  border: 0.12em solid var(--border);
+  border-radius: 50%;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.tower li.done {
+  border-color: var(--good);
+  color: var(--good);
+}
+
+.tower li.current {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #1a1608;
+}
+
+.hud-room {
+  font-weight: 600;
+}
+
+.toast {
+  position: absolute;
+  left: 50%;
+  top: 3%;
+  transform: translateX(-50%);
+  margin: 0;
+  background: #2a1218;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .caret,
+  .loader-steps span {
+    animation: none;
+  }
+
+  .loader-steps span {
+    opacity: 0.7;
+  }
+}
+
+/* ---------- teacher view ---------- */
+
+a {
+  color: var(--accent);
+}
+
+.teacher {
+  max-width: 78rem;
+  margin: 0 auto;
+  padding: 1.5rem;
+}
+
+.teacher header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.teacher h1 {
+  margin: 0;
+  color: var(--accent);
+}
+
+.table-scroll {
+  overflow-x: auto;
+  margin-top: 1rem;
+}
+
+.teacher table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+}
+
+.teacher th,
+.teacher td {
+  padding: 0.5rem 0.7rem;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+
+.teacher thead th {
+  color: var(--muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.teacher td small {
+  display: block;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.teacher td.solved {
+  color: var(--good);
+}
+
+.teacher td.started {
+  color: var(--accent);
+}
+
+.teacher td.todo {
+  color: var(--muted);
+}
+
+.teacher .detail-row > td {
+  background: var(--panel);
+}
+
+.teacher-detail h3 {
+  margin: 0.6rem 0 0.3rem;
+}
+
+.timeline {
+  margin: 0;
+  padding-left: 1.2rem;
+}
+
+.timeline time {
+  color: var(--muted);
+  margin-right: 0.4rem;
+}
+
+.teacher tr.rejected td,
+.teacher tr.error td {
+  color: var(--bad);
+}
+
+.teacher tr.fallback td {
+  color: var(--accent);
+}
+
+.floors {
+  display: flex;
+  gap: 0.35rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.floors li {
+  display: grid;
+  place-items: center;
+  width: 1.8rem;
+  height: 1.8rem;
+  border: 2px solid var(--border);
+  border-radius: 50%;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.floors li.started {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.floors li.solved {
+  border-color: var(--good);
+  background: var(--good);
+  color: #0d1a12;
+}
+
+.teacher-detail ul {
+  margin: 0.2rem 0 0.6rem;
+  padding-left: 1.2rem;
+}
+
+.teacher-detail p {
+  margin: 0.2rem 0;
 }

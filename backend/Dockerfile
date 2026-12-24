@@ -5,6 +5,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /srv
 
+# Docker command-line client: the backend uses it to start the sandbox containers.
+COPY --from=docker:27-cli /usr/local/bin/docker /usr/local/bin/docker
+
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 

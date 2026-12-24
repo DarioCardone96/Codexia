@@ -23,10 +23,19 @@ services:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-codexia}:${POSTGRES_PASSWORD:-codexia}@db:5432/${POSTGRES_DB:-codexia}
       LLM_PROVIDER: ${LLM_PROVIDER:-mock}
       OLLAMA_BASE_URL: http://ollama:11434
-      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5-coder:3b}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-gemma3:4b}
+      OLLAMA_TEXT_MODEL: ${OLLAMA_TEXT_MODEL:-}
+      TEACHER_KEY: ${TEACHER_KEY:-docente}
+      SANDBOX_IMAGE: codexia-sandbox:latest
+    volumes:
+      # Lets the backend ask Docker to start the sandbox containers.
+      # Known trade-off of the prototype: whoever controls this socket controls Docker.
+      - /var/run/docker.sock:/var/run/docker.sock
     depends_on:
       db:
         condition: service_healthy
+      sandbox:
+        condition: service_completed_successfully
     ports:
       - "8000:8000"
 
@@ -53,6 +62,18 @@ services:
     profiles: ["ollama"]
     volumes:
       - ollama-data:/root/.ollama
+
+  # Downloads the model (or the two models) on first start, into the "ollama-data" volume, then exits.
+  ollama-pull:
+    image: ollama/ollama:latest
+    profiles: ["ollama"]
+    depends_on:
+      - ollama
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    # Retries until the Ollama server is ready to accept the request.
+    entrypoint: ["sh", "-c", "until ollama pull ${OLLAMA_MODEL:-gemma3:4b} && ollama pull ${OLLAMA_TEXT_MODEL:-${OLLAMA_MODEL:-gemma3:4b}}; do sleep 3; done"]
+    restart: "no"
 
 volumes:
   db-data:
