@@ -53,6 +53,13 @@ Change it with `OLLAMA_MODEL` in `.env`. `OLLAMA_TEXT_MODEL` optionally gives th
 and the Evaluator a different model from the Challenge Designer; it only pays off when both
 models fit in the GPU memory together, otherwise every turn waits for a model swap.
 
+### Teacher view
+
+Open http://localhost:3000/?docente and enter the teacher key (`docente` by default, change it
+with `TEACHER_KEY` in `.env`). It shows every learner's progress floor by floor and, for each
+session, the timeline of game events and every exchange with the AI agents: model, latency,
+which guardrail rejected an output and when a fallback was used.
+
 ## Tests and evaluation
 
 ```bash

@@ -40,12 +40,16 @@ def sandbox() -> FakeSandbox:
 
 
 @pytest.fixture
-def orchestrator(sandbox: FakeSandbox) -> GameOrchestrator:
+def db_factory() -> sessionmaker:
     engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
     Base.metadata.create_all(engine)
-    factory = sessionmaker(bind=engine, expire_on_commit=False)
+    return sessionmaker(bind=engine, expire_on_commit=False)
+
+
+@pytest.fixture
+def orchestrator(sandbox: FakeSandbox, db_factory: sessionmaker) -> GameOrchestrator:
     return GameOrchestrator(
-        unit_of_work=lambda: UnitOfWork(factory),
+        unit_of_work=lambda: UnitOfWork(db_factory),
         challenge_source=FallbackChallengeSource(),
         storyteller=CuratedStoryteller(),
         feedback_writer=TemplateFeedbackWriter(),

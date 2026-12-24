@@ -56,7 +56,7 @@ export class ApiError extends Error {
   }
 }
 
-async function request(path: string, init: RequestInit = {}): Promise<Session> {
+async function request<T = Session>(path: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(`/api${path}`, {
     ...init,
     headers: { "Content-Type": "application/json", ...init.headers },
@@ -81,6 +81,52 @@ function newIdempotencyKey(): string {
     ? crypto.randomUUID()
     : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
+
+// ---- teacher view
+
+export type ObjectiveProgress = {
+  objective_id: string;
+  title: string;
+  room: string;
+  challenges_seen: number;
+  attempts: number;
+  hints_used: number;
+  solved: boolean;
+  highest_difficulty_solved: number;
+};
+
+export type LearnerSummary = {
+  session_id: string;
+  learner_name: string;
+  state: SessionState;
+  floor: number;
+  floors_total: number;
+  started_at: string;
+  updated_at: string;
+  objectives: ObjectiveProgress[];
+};
+
+export type AgentInteraction = {
+  at: string;
+  role: string;
+  model: string;
+  attempt: number;
+  outcome: "accepted" | "rejected" | "error" | "fallback";
+  latency_ms: number;
+  failed_check: string | null;
+  reasons: string[];
+};
+
+export type LearnerDetail = LearnerSummary & {
+  events: Array<{ at: string; type: string } & Record<string, unknown>>;
+  agent_interactions: AgentInteraction[];
+};
+
+export const teacherApi = {
+  sessions: (key: string) => request<LearnerSummary[]>("/teacher/sessions", { headers: { "X-Teacher-Key": key } }),
+  session: (key: string, id: string) =>
+    request<LearnerDetail>(`/teacher/sessions/${id}`, { headers: { "X-Teacher-Key": key } }),
+};
 
 export const api = {
   startSession: (learnerName: string) =>

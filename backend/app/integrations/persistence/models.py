@@ -94,6 +94,23 @@ class GameEventRecord(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
 
 
+class ProgressRecord(Base):
+    """Read model for the teacher: progress of one session on one curriculum objective (kept by ProgressObserver)."""
+
+    __tablename__ = "learner_progress"
+    __table_args__ = (UniqueConstraint("session_id", "objective_id"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    session_id: Mapped[str] = mapped_column(String(36), index=True)
+    objective_id: Mapped[str] = mapped_column(String(40))
+    challenges_seen: Mapped[int] = mapped_column(Integer, default=0)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    hints_used: Mapped[int] = mapped_column(Integer, default=0)
+    solved: Mapped[bool] = mapped_column(Boolean, default=False)
+    highest_difficulty_solved: Mapped[int] = mapped_column(Integer, default=0)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=now)
+
+
 class AgentInteractionRecord(Base):
     """Audit trail: one row for every exchange with an AI agent."""
 

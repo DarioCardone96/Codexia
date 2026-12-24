@@ -79,9 +79,9 @@ class GameOrchestrator:
             if session.hints_used >= len(challenge.hints):
                 return
             session.hints_used += 1
-            hints_used = session.hints_used
+            hints_used, objective_id = session.hints_used, challenge.objective_id
             uow.commit()
-        self._publish("HintRevealed", session_id, hints_used=hints_used)
+        self._publish("HintRevealed", session_id, objective_id=objective_id, hints_used=hints_used)
 
     def submit(self, session_id: str, code: str, idempotency_key: str) -> tuple[str, bool]:
         """Register a submission and queue its evaluation.
@@ -118,7 +118,7 @@ class GameOrchestrator:
                 return
             challenge = uow.challenges.get(submission.challenge_id)
             code, tests = submission.code, challenge.tests
-            title, prompt = challenge.title, challenge.prompt
+            title, prompt, objective_id = challenge.title, challenge.prompt, challenge.objective_id
             session_id = submission.session_id
             submission.status = "running"
             uow.commit()
@@ -159,6 +159,8 @@ class GameOrchestrator:
             "AttemptEvaluated",
             session_id,
             submission_id=submission_id,
+            objective_id=objective_id,
+            difficulty=evidence.difficulty,
             status=result.status,
             passed=result.all_passed,
             tests_passed=result.passed,

@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     llm_timeout_seconds: float = 90.0
     sandbox_image: str = "codexia-sandbox:latest"
     sandbox_timeout_seconds: int = 5
+    teacher_key: str = "docente"  # demo value: set TEACHER_KEY in .env before letting real learners in
 
 
 @lru_cache

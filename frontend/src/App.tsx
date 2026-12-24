@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useState } from "react";
 import { ApiError, Session, api } from "./api";
 import Game from "./Game";
+import Teacher from "./Teacher";
 import HeroPicker, { guessLook, loadLook, saveLook } from "./HeroPicker";
 import { HeroLook } from "./TowerRoom";
 
@@ -55,6 +56,9 @@ export default function App() {
     setLookChosen(false);
   }
 
+  // The teacher view lives at /?docente and has nothing to do with a game in progress.
+  if (new URLSearchParams(window.location.search).has("docente")) return <Teacher />;
+
   if (session) return <Game session={session} look={look} onChange={setSession} onLeave={leave} />;
 
   return (
@@ -100,6 +104,9 @@ export default function App() {
           {error}
         </p>
       )}
+      <p className="note">
+        <a href="/?docente">Area docente</a>
+      </p>
     </main>
   );
 }

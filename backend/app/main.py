@@ -10,6 +10,7 @@ from app.api.dependencies import get_orchestrator
 from app.api.audit import router as audit_router
 from app.api.health import router as health_router
 from app.api.sessions import router as sessions_router
+from app.api.teacher import router as teacher_router
 from app.domain.session_state import InvalidTransition
 from app.integrations.database import create_tables
 from app.integrations.persistence.repositories import RecordNotFound
@@ -36,6 +37,7 @@ app = FastAPI(
 app.include_router(health_router, prefix="/api")
 app.include_router(sessions_router, prefix="/api")
 app.include_router(audit_router, prefix="/api")
+app.include_router(teacher_router, prefix="/api")
 
 
 @app.exception_handler(RecordNotFound)

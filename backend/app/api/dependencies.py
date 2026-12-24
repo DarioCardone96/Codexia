@@ -18,6 +18,7 @@ from app.integrations.llm.mock import MockLlmProvider
 from app.integrations.llm.ollama import OllamaAdapter
 from app.integrations.llm.resilience import ResilientLlmProvider
 from app.integrations.persistence.audit import AuditObserver, AuditReader, DatabaseInteractionLog
+from app.integrations.persistence.progress import ProgressObserver, ProgressReader
 from app.integrations.persistence.unit_of_work import UnitOfWork
 from app.integrations.sandbox.docker_runner import DockerSandboxRunner
 from app.observability.events import EventPublisher, MetricsObserver
@@ -45,6 +46,11 @@ def get_metrics() -> MetricsObserver:
 @lru_cache
 def get_audit_reader() -> AuditReader:
     return AuditReader(session_factory)
+
+
+@lru_cache
+def get_progress_reader() -> ProgressReader:
+    return ProgressReader(session_factory)
 
 
 @lru_cache
@@ -76,6 +82,7 @@ def get_orchestrator() -> GameOrchestrator:
 
     events = EventPublisher()
     events.subscribe(AuditObserver(session_factory))
+    events.subscribe(ProgressObserver(session_factory))
     events.subscribe(get_metrics())
 
     return GameOrchestrator(

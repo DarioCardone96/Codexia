@@ -25,6 +25,7 @@ services:
       OLLAMA_BASE_URL: http://ollama:11434
       OLLAMA_MODEL: ${OLLAMA_MODEL:-gemma3:4b}
       OLLAMA_TEXT_MODEL: ${OLLAMA_TEXT_MODEL:-}
+      TEACHER_KEY: ${TEACHER_KEY:-docente}
       SANDBOX_IMAGE: codexia-sandbox:latest
     volumes:
       # Lets the backend ask Docker to start the sandbox containers.
