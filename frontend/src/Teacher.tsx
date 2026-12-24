@@ -6,14 +6,6 @@ import { ApiError, LearnerDetail, LearnerSummary, ObjectiveProgress, teacherApi 
 
 const SAVED_KEY = "codexia.teacherKey";
 
-const STATE_LABEL: Record<string, string> = {
-  AwaitingChallenge: "stanza in preparazione",
-  AwaitingSubmission: "sta risolvendo",
-  EvaluationInProgress: "test in corso",
-  ShowingFeedback: "legge la spiegazione",
-  Completed: "torre completata",
-};
-
 const AGENT_LABEL: Record<string, string> = {
   challenge_designer: "Esercizio",
   game_master: "Storia",
@@ -188,7 +180,6 @@ export default function Teacher() {
             <thead>
               <tr>
                 <th>Studente</th>
-                <th>Cosa sta facendo</th>
                 <th>Piani della torre</th>
                 <th>Ultima attività</th>
                 <th></th>
@@ -199,7 +190,6 @@ export default function Teacher() {
                 <Fragment key={learner.session_id}>
                   <tr>
                     <th scope="row">{learner.learner_name}</th>
-                    <td>{STATE_LABEL[learner.state] ?? learner.state}</td>
                     <td>
                       <Floors objectives={learner.objectives} />
                     </td>
@@ -212,7 +202,7 @@ export default function Teacher() {
                   </tr>
                   {open?.session_id === learner.session_id && (
                     <tr className="detail-row">
-                      <td colSpan={5}>
+                      <td colSpan={4}>
                         <Detail detail={open} />
                       </td>
                     </tr>
