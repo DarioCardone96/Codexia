@@ -156,8 +156,12 @@ backend/orchestratore, De Luca frontend, Giovinazzo agenti e guardrail, Colacicc
 
 ### 4.4 Viste architetturali
 
-**[DA COMPLETARE: inserire le tre figure C4 del documento di architettura (contesto, container,
-componenti), aggiornate con i nomi reali dei moduli.]**
+La Figura 1 mostra i container del sistema e chi li usa; la Figura 2 i moduli interni del backend,
+con l'orchestratore al centro.
+
+{{FIGURA:container|Vista dei container: gli utenti, i container Docker e i collegamenti tra loro.}}
+
+{{FIGURA:componenti|Vista dei componenti del backend: l'orchestratore coordina agenti, guardrail, sandbox e persistenza; gli agenti non comunicano tra loro.}}
 
 Container avviati con Docker Compose:
 
@@ -237,7 +241,15 @@ sono stati introdotti: il lavoro in background usa i `BackgroundTasks` di FastAP
 | Observer | `observability/events.py` | L'orchestratore pubblica eventi; `AuditObserver`, `MetricsObserver` e `ProgressObserver` reagiscono senza che l'orchestratore li conosca. Un osservatore che fallisce non altera il turno |
 | Repository e Unit of Work | `integrations/persistence/` | Accesso ai dati incapsulato e una transazione per ogni passo del turno |
 
-**[DA COMPLETARE: per i pattern principali inserire un diagramma delle classi e un breve estratto di codice.]**
+**Esempio: la macchina a stati.** Tutte le mosse ammesse stanno in una sola tabella (Figura 3).
+Qualsiasi coppia stato–evento non elencata viene rifiutata, quindi la partita non può finire in uno
+stato incoerente, per esempio valutare un invio quando non c'è una sfida attiva.
+
+{{FIGURA:stati|Stati della sessione e transizioni ammesse.}}
+
+{{CODICE:backend/app/domain/session_state.py:33-42}}
+
+**[DA COMPLETARE: aggiungere i diagrammi delle classi di Strategy, Factory Method, Observer e Chain of Responsibility.]**
 
 ### 5.4 Guardrail in dettaglio
 
@@ -376,20 +388,40 @@ contenuti verificati, e ogni scarto resta registrato con il suo motivo.
 
 ## 8. Bibliografia
 
+<div class="refs" markdown="1">
+
 [1] Z. Zhan et al., "The effectiveness of gamification in programming education: Evidence from a meta-analysis", *Computers and Education: Artificial Intelligence*, 3:100096, 2022.
+
 [2] A. A. Quartulli, G. Mignogna, V. Zizzo, M. Mongiello, "Adaptive Architectures for Gamified Learning in Software Engineering: A Systematic Review", *Computers*, 15(4):235, 2026.
+
 [3] P. Tripathi, B. Kapralos, "AI-Enabled Serious Games: Integrating Intelligence and Adaptivity in Training Systems", arXiv:2605.21962, 2026.
+
 [4] A. Borda, A. Molnar, "Immersive Serious Games: Shifting Paradigms from Activism to AI", in *The Arts and Computational Culture*, Springer, 2024.
+
 [5] B. Jenjarrussakul, J. Chongwatpol, "Integrating design thinking, LEGO Serious Play, agentic AI, and gamification for teaching and learning analytics", *The International Journal of Management Education*, 24(3):101482, 2026.
+
 [6] N. A. R. M. Sari et al., "Adaptive Scaffolding Through LLM-Based Immediate Elaborative Formative Feedback", in *Innovative Technologies and Learning*, Springer, 2027.
+
 [7] S. Chernbumroong et al., "Design and Evaluation of a Generative AI-Enhanced Serious Game for Digital Literacy: An AI-Driven NPC Approach", *Informatics*, 13(1):16, 2026.
+
 [8] I. J. Pérez Colado et al., "Using New AI-Driven Techniques to Ease Serious Games Authoring", IEEE FIE, 2023.
+
 [9] X. Song et al., "Enhanced creativity at the cost of increased stress? The impact of generative AI on serious games for creativity stimulation", *Behaviour & Information Technology*, 2025.
+
 [10] P. Sweetser, "Large Language Models and Video Games: A Preliminary Scoping Review", ACM CUI '24, 2024.
+
 [11] N. H. Jørgensen et al., "Static Vs. Agentic Game Master AI for Facilitating Solo Role-Playing Experiences", arXiv:2502.19519, 2025.
+
 [12] G. Santos, R. Julia, M. Nascimento, "Agentic Knowledge Tracing: A Multi-Agent LLM Architecture for Stealth Assessment of Financial Literacy in Serious Games", arXiv:2606.25358, 2026.
+
 [13] J. Shi et al., "LETGAMES: An LLM-Powered Gamified Approach to Cognitive Training for Patients with Cognitive Impairment", arXiv:2604.09566, 2026.
+
 [14] Z. Han, Q. Zhu, "Toward a Dynamic Stackelberg Game-Theoretic Framework for Agentic AI Defense Against LLM Jailbreaking", arXiv:2507.08207, 2026.
+
 [15] E. Gamma, R. Helm, R. Johnson, J. Vlissides, *Design Patterns: Elements of Reusable Object-Oriented Software*, Addison-Wesley, 1994.
+
 [16] M. Fowler, *Patterns of Enterprise Application Architecture*, Addison-Wesley, 2002.
+
 [17] M. Mongiello, *Design Patterns: some examples*, materiale del corso, A.A. 2026/2027.
+
+</div>
