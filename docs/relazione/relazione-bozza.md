@@ -271,7 +271,8 @@ La partita è una scena 2D vista dall'alto in formato 16:9: lo studente muove il
 con il guardiano per ricevere la sfida e attraversa la porta quando i test passano. Storia e
 spiegazioni compaiono in fumetti. Tutta la grafica è disegnata dal codice. Ogni azione ha anche un
 pulsante, per chi non usa la mappa. La **vista docente** (`/?docente`, protetta da chiave) mostra i
-progressi per piano e, per ogni partita, cronologia degli eventi e interazioni con gli agenti.
+progressi per piano e, per ogni partita, un riepilogo: tentativi e indizi per argomento, quante sfide
+sono state generate dall'AI o prese dalla riserva e quali controlli hanno scartato una risposta.
 
 ## 6. Validazione
 

@@ -632,3 +632,42 @@ a {
 .teacher tr.fallback td {
   color: var(--accent);
 }
+
+.floors {
+  display: flex;
+  gap: 0.35rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.floors li {
+  display: grid;
+  place-items: center;
+  width: 1.8rem;
+  height: 1.8rem;
+  border: 2px solid var(--border);
+  border-radius: 50%;
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.floors li.started {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.floors li.solved {
+  border-color: var(--good);
+  background: var(--good);
+  color: #0d1a12;
+}
+
+.teacher-detail ul {
+  margin: 0.2rem 0 0.6rem;
+  padding-left: 1.2rem;
+}
+
+.teacher-detail p {
+  margin: 0.2rem 0;
+}

@@ -14,95 +14,81 @@ const STATE_LABEL: Record<string, string> = {
   Completed: "torre completata",
 };
 
-const OUTCOME_LABEL: Record<string, string> = {
-  accepted: "accettato",
-  rejected: "scartato dai controlli",
-  error: "errore del modello",
-  fallback: "usato contenuto di riserva",
+const AGENT_LABEL: Record<string, string> = {
+  challenge_designer: "Esercizio",
+  game_master: "Storia",
+  evaluator: "Spiegazione",
 };
 
-const EVENT_LABEL: Record<string, string> = {
-  SessionStarted: "Partita iniziata",
-  ChallengePublished: "Sfida pubblicata",
-  HintRevealed: "Indizio richiesto",
-  SubmissionReceived: "Codice inviato",
-  AttemptEvaluated: "Tentativo valutato",
-  EvaluationAbandoned: "Valutazione non riuscita",
-  SessionCompleted: "Torre completata",
+const CHECK_LABEL: Record<string, string> = {
+  schema: "formato",
+  curriculum: "argomento",
+  safety: "sicurezza",
+  pedagogy: "adeguatezza didattica",
+  verification: "la soluzione non supera i test",
+  consistency: "coerenza con l'esito dei test",
 };
 
 function time(iso: string): string {
   return new Date(iso).toLocaleString("it-IT", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 }
 
-function ProgressCell({ progress }: { progress: ObjectiveProgress }) {
-  const started = progress.challenges_seen > 0;
-  const label = progress.solved ? "superato" : started ? "in corso" : "non iniziato";
+/** Five marks, one per floor: solved, in progress, not started. */
+function Floors({ objectives }: { objectives: ObjectiveProgress[] }) {
   return (
-    <td className={progress.solved ? "solved" : started ? "started" : "todo"}>
-      <span aria-hidden="true">{progress.solved ? "✓" : started ? "…" : "–"}</span>
-      <span className="sr-only">{label}</span>
-      {started && (
-        <small>
-          tentativi: {progress.attempts} · indizi: {progress.hints_used}
-        </small>
-      )}
-    </td>
+    <ol className="floors">
+      {objectives.map((progress, index) => {
+        const status = progress.solved ? "superato" : progress.challenges_seen > 0 ? "in corso" : "non iniziato";
+        return (
+          <li key={progress.objective_id} className={progress.solved ? "solved" : progress.challenges_seen > 0 ? "started" : ""} title={`${progress.title}: ${status}`}>
+            {index + 1}
+            <span className="sr-only">
+              {" "}
+              {progress.title}: {status}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 
-function describeEvent(event: LearnerDetail["events"][number]): string {
-  if (event.type === "ChallengePublished") {
-    return `argomento ${event.objective_id}, difficoltà ${event.difficulty}, ${event.source === "generated" ? "generata dall'AI" : "di riserva"}`;
-  }
-  if (event.type === "AttemptEvaluated") {
-    return `${event.tests_passed}/${event.tests_total} test superati · prossima azione: ${event.next_action} · ${event.reason}`;
-  }
-  return "";
-}
-
 function Detail({ detail }: { detail: LearnerDetail }) {
+  const started = detail.objectives.filter((progress) => progress.challenges_seen > 0);
+  const challenges = detail.events.filter((event) => event.type === "ChallengePublished");
+  const generated = challenges.filter((event) => event.source === "generated").length;
+  const rejected = detail.agent_interactions.filter((item) => item.outcome === "rejected");
+
   return (
     <div className="teacher-detail">
-      <h3>Cronologia della partita</h3>
-      <ol className="timeline">
-        {detail.events.map((event, index) => (
-          <li key={index}>
-            <time>{time(event.at)}</time> <strong>{EVENT_LABEL[event.type] ?? event.type}</strong> {describeEvent(event)}
-          </li>
-        ))}
-      </ol>
-
-      <h3>Interazioni con gli agenti AI</h3>
-      {detail.agent_interactions.length === 0 ? (
-        <p className="note">Nessuna interazione registrata.</p>
+      <h3>Come sta andando</h3>
+      {started.length === 0 ? (
+        <p className="note">Nessuna attività registrata per questa partita.</p>
       ) : (
-        <table>
-          <thead>
-            <tr>
-              <th>Ora</th>
-              <th>Agente</th>
-              <th>Modello</th>
-              <th>Tentativo</th>
-              <th>Esito</th>
-              <th>Tempo</th>
-              <th>Motivo dello scarto</th>
-            </tr>
-          </thead>
-          <tbody>
-            {detail.agent_interactions.map((item, index) => (
-              <tr key={index} className={item.outcome}>
-                <td>{time(item.at)}</td>
-                <td>{item.role}</td>
-                <td>{item.model}</td>
-                <td>{item.attempt || "–"}</td>
-                <td>{OUTCOME_LABEL[item.outcome] ?? item.outcome}</td>
-                <td>{item.latency_ms ? `${(item.latency_ms / 1000).toFixed(1)} s` : "–"}</td>
-                <td>{item.failed_check ? `[${item.failed_check}] ${item.reasons.join("; ")}` : ""}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <ul>
+          {started.map((progress) => (
+            <li key={progress.objective_id}>
+              <strong>{progress.title}</strong>: {progress.solved ? "superato" : "in corso"} · {progress.attempts}{" "}
+              {progress.attempts === 1 ? "tentativo" : "tentativi"} · {progress.hints_used}{" "}
+              {progress.hints_used === 1 ? "indizio" : "indizi"}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <h3>Cosa ha fatto l'AI</h3>
+      <p>
+        Sfide proposte: {challenges.length} ({generated} generate dall'AI e verificate, {challenges.length - generated} di
+        riserva). Risposte dell'AI scartate dai controlli: {rejected.length}.
+      </p>
+      {rejected.length > 0 && (
+        <ul>
+          {rejected.map((item, index) => (
+            <li key={index}>
+              {AGENT_LABEL[item.role] ?? item.role}, controllo «{CHECK_LABEL[item.failed_check ?? ""] ?? item.failed_check}»
+            </li>
+          ))}
+        </ul>
       )}
     </div>
   );
@@ -177,7 +163,6 @@ export default function Teacher() {
     );
   }
 
-  const rooms = learners[0]?.objectives ?? [];
   return (
     <main className="teacher">
       <header>
@@ -203,13 +188,8 @@ export default function Teacher() {
             <thead>
               <tr>
                 <th>Studente</th>
-                <th>Stato</th>
-                <th>Piano</th>
-                {rooms.map((room) => (
-                  <th key={room.objective_id} title={room.room}>
-                    {room.title}
-                  </th>
-                ))}
+                <th>Cosa sta facendo</th>
+                <th>Piani della torre</th>
                 <th>Ultima attività</th>
                 <th></th>
               </tr>
@@ -221,11 +201,8 @@ export default function Teacher() {
                     <th scope="row">{learner.learner_name}</th>
                     <td>{STATE_LABEL[learner.state] ?? learner.state}</td>
                     <td>
-                      {learner.floor} di {learner.floors_total}
+                      <Floors objectives={learner.objectives} />
                     </td>
-                    {learner.objectives.map((progress) => (
-                      <ProgressCell key={progress.objective_id} progress={progress} />
-                    ))}
                     <td>{time(learner.updated_at)}</td>
                     <td>
                       <button className="link" aria-expanded={open?.session_id === learner.session_id} onClick={() => toggle(learner.session_id)}>
@@ -235,7 +212,7 @@ export default function Teacher() {
                   </tr>
                   {open?.session_id === learner.session_id && (
                     <tr className="detail-row">
-                      <td colSpan={rooms.length + 5}>
+                      <td colSpan={5}>
                         <Detail detail={open} />
                       </td>
                     </tr>
