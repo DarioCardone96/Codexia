@@ -102,11 +102,12 @@ def main() -> None:
 
     settings = get_settings()
     llm = build_llm_provider(settings)
+    text_llm = build_llm_provider(settings, settings.ollama_text_model or None)
     sandbox = DockerSandboxRunner(image=settings.sandbox_image, timeout_seconds=settings.sandbox_timeout_seconds)
     log = MemoryLog()
     designer = ChallengeDesignerAgent(llm, log, sandbox)
-    game_master = GameMasterAgent(llm, log)
-    evaluator = EvaluatorAgent(llm, log)
+    game_master = GameMasterAgent(text_llm, log)
+    evaluator = EvaluatorAgent(text_llm, log)
 
     names: dict[str, list[str]] = {"challenge_designer": [], "game_master": [], "evaluator": []}
     for run in range(1, arguments.repeat + 1):
@@ -129,12 +130,13 @@ def main() -> None:
     report = {
         "provider": llm.name,
         "model": llm.model,
+        "text_model": text_llm.model,
         "prompt_versions": {agent.role: agent.prompt_version for agent in (designer, game_master, evaluator)},
         "repeat": arguments.repeat,
         "agents": [summarise(role, case_names, log.records) for role, case_names in names.items()],
     }
 
-    print(f"\nProvider: {report['provider']}  model: {report['model']}  repeat: {report['repeat']}\n")
+    print(f"\nProvider: {report['provider']}  model: {report['model']}  text model: {report['text_model']}  repeat: {report['repeat']}\n")
     print(f"{'agent':<20}{'cases':>6}{'1st try':>9}{'2nd try':>9}{'fallback':>10}{'valid':>8}{'median ms':>11}{'p95 ms':>9}")
     for agent in report["agents"]:
         print(

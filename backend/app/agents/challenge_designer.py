@@ -1,5 +1,6 @@
 """Challenge Designer agent: proposes an exercise with its tests and a reference solution."""
 
+import random
 from dataclasses import dataclass
 
 from app.agents.base import Agent
@@ -25,6 +26,13 @@ EXAMPLE = """{
   "tests": "from solution import raddoppia\\n\\n\\ndef test_positivo():\\n    assert raddoppia(4) == 8\\n\\n\\ndef test_zero():\\n    assert raddoppia(0) == 0\\n\\n\\ndef test_negativo():\\n    assert raddoppia(-3) == -6\\n",
   "hints": ["Il doppio di un numero si ottiene moltiplicandolo per 2.", "Ricordati di restituire il risultato con return."]
 }"""
+
+
+# A different idea each time pushes the model away from always writing the same exercise.
+THEMES = [
+    "monete e tesori", "pozioni e ingredienti", "passi e distanze", "età e anni", "temperature", "punteggi di una gara",
+    "parole e lettere", "giorni e ore", "prezzi al mercato", "draghi e cavalieri", "libri e pagine", "stelle e pianeti",
+]
 
 
 @dataclass(frozen=True)
@@ -65,7 +73,9 @@ class ChallengeDesignerAgent(Agent[DesignContext, ChallengeSpec]):
             f"Requirement for this topic: {creator_for(objective.id).guidance}\n"
             f"{DIFFICULTY_GUIDE[context.difficulty]}\n"
             f"Setting: the fantasy room \"{objective.room}\" (use it only to give the title some flavour).\n"
-            "Invent a NEW exercise, different from the example below, and answer with JSON in exactly this format:\n"
+            f"Idea to build the exercise on: {random.choice(THEMES)}.\n"
+            "The example below shows ONLY the JSON format. Do NOT reuse its title, its function `raddoppia` or its "
+            "task: invent a different exercise about the topic and the idea given above.\n"
             f"{EXAMPLE}"
         )
 

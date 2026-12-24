@@ -142,3 +142,11 @@ def test_feedback_must_agree_with_the_tests():
 
     assert feedback_chain().handle(agrees).accepted
     assert feedback_chain().handle(contradicts).failed_check == "consistency"
+
+
+def test_exercise_copied_from_the_prompt_example_is_rejected(sandbox):
+    # Small models tend to repeat the example they are shown: same function name = a copy.
+    copied = {key: value.replace("somma_lista", "raddoppia") if isinstance(value, str) else value for key, value in VALID.items()}
+    verdict = check(sandbox, **copied)[0]
+    assert verdict.failed_check == "pedagogy"
+    assert "copy of the example" in verdict.reasons[0]

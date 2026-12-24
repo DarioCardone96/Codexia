@@ -24,12 +24,15 @@ from app.observability.events import EventPublisher, MetricsObserver
 from app.orchestration.orchestrator import GameOrchestrator
 
 
-def build_llm_provider(settings: Settings) -> LlmProvider:
-    """Choose the adapter named in the configuration. Adding a provider means adding a branch here."""
+def build_llm_provider(settings: Settings, model: str | None = None) -> LlmProvider:
+    """Choose the adapter named in the configuration. Adding a provider means adding a branch here.
+
+    `model` overrides the default model: it is how the text agents get a model that writes better Italian.
+    """
     if settings.llm_provider == "mock":
         return MockLlmProvider()
     if settings.llm_provider == "ollama":
-        adapter = OllamaAdapter(settings.ollama_base_url, settings.ollama_model, settings.llm_timeout_seconds)
+        adapter = OllamaAdapter(settings.ollama_base_url, model or settings.ollama_model, settings.llm_timeout_seconds)
         return ResilientLlmProvider(adapter)
     raise ValueError(f"unknown LLM_PROVIDER '{settings.llm_provider}' (use 'mock' or 'ollama')")
 
@@ -46,13 +49,28 @@ def get_audit_reader() -> AuditReader:
 
 @lru_cache
 def get_llm_provider() -> LlmProvider:
+    """The model that writes code: used by the Challenge Designer."""
     return build_llm_provider(get_settings())
+
+
+@lru_cache
+def get_text_llm_provider() -> LlmProvider:
+    """The model that writes Italian prose: used by the Game Master and the Evaluator.
+
+    Each agent only knows the LlmProvider interface, so giving two agents a different model
+    is a choice made here and nowhere else.
+    """
+    settings = get_settings()
+    if not settings.ollama_text_model or settings.ollama_text_model == settings.ollama_model:
+        return get_llm_provider()
+    return build_llm_provider(settings, settings.ollama_text_model)
 
 
 @lru_cache
 def get_orchestrator() -> GameOrchestrator:
     settings = get_settings()
-    llm = get_llm_provider()
+    code_llm = get_llm_provider()
+    text_llm = get_text_llm_provider()
     sandbox = DockerSandboxRunner(image=settings.sandbox_image, timeout_seconds=settings.sandbox_timeout_seconds)
     interaction_log = DatabaseInteractionLog(session_factory)
 
@@ -63,10 +81,10 @@ def get_orchestrator() -> GameOrchestrator:
     return GameOrchestrator(
         unit_of_work=lambda: UnitOfWork(session_factory),
         challenge_source=AgentChallengeSource(
-            ChallengeDesignerAgent(llm, interaction_log, sandbox), FallbackChallengeSource(), interaction_log
+            ChallengeDesignerAgent(code_llm, interaction_log, sandbox), FallbackChallengeSource(), interaction_log
         ),
-        storyteller=AgentStoryteller(GameMasterAgent(llm, interaction_log), CuratedStoryteller(), interaction_log),
-        feedback_writer=AgentFeedbackWriter(EvaluatorAgent(llm, interaction_log), TemplateFeedbackWriter(), interaction_log),
+        storyteller=AgentStoryteller(GameMasterAgent(text_llm, interaction_log), CuratedStoryteller(), interaction_log),
+        feedback_writer=AgentFeedbackWriter(EvaluatorAgent(text_llm, interaction_log), TemplateFeedbackWriter(), interaction_log),
         sandbox=sandbox,
         events=events,
     )

@@ -129,6 +129,10 @@ class ChallengeCurriculumCheck(Check):
         return problems + spec.topic_violations()
 
 
+# Function name used by the example shown in the Challenge Designer prompt: a proposal that reuses it is a copy.
+EXAMPLE_FUNCTION_NAME = "raddoppia"
+
+
 class ChallengePedagogyCheck(Check):
     """4. Pedagogy: the text helps the learner and does not give the answer away."""
 
@@ -137,6 +141,8 @@ class ChallengePedagogyCheck(Check):
     def inspect(self, candidate: ChallengeCandidate) -> list[str]:
         spec, function = candidate.spec, candidate.function_name
         problems = []
+        if function == EXAMPLE_FUNCTION_NAME:
+            problems.append("the exercise is a copy of the example: invent a different one, with another function name")
         if function not in spec.prompt:
             problems.append(f"the prompt must name the function '{function}' the learner has to write")
         if spec.starter_code.strip() == spec.reference_solution.strip():

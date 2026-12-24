@@ -48,8 +48,10 @@ docker compose --profile ollama up -d --build
 docker compose -f docker-compose.yml -f docker-compose.gpu.yml --profile ollama up -d --build
 ```
 
-The first start downloads the model (`qwen2.5-coder:7b`, about 4.7 GB) into a Docker
-volume. Change model with `OLLAMA_MODEL` in `.env`.
+The first start downloads the model (`gemma3:4b`, about 3.3 GB) into a Docker volume.
+Change it with `OLLAMA_MODEL` in `.env`. `OLLAMA_TEXT_MODEL` optionally gives the Game Master
+and the Evaluator a different model from the Challenge Designer; it only pays off when both
+models fit in the GPU memory together, otherwise every turn waits for a model swap.
 
 ## Tests and evaluation
 
