@@ -3,7 +3,8 @@
 It never decides whether the code is correct. It receives the verdict of the
 sandbox as a fact and must repeat it in its answer: if it states a different
 outcome, the consistency guardrail discards the explanation.
-It is not given the reference solution, so it cannot leak it.
+The model is not given the reference solution: only the guardrails read it,
+to discard explanations that reveal one of its lines.
 """
 
 from dataclasses import dataclass
@@ -22,6 +23,7 @@ class FeedbackContext:
     challenge_prompt: str
     code: str
     result: SandboxResult
+    reference_solution: str = ""  # for the guardrails only: it must never appear in the prompt
 
 
 def verdict_of(result: SandboxResult) -> str:
@@ -78,6 +80,11 @@ class EvaluatorAgent(Agent[FeedbackContext, str]):
         return {"verdict": verdict_of(context.result), "passed": context.result.passed, "total": context.result.total}
 
     def validate(self, raw_answer: str, context: FeedbackContext) -> tuple[Verdict, str | None]:
-        candidate = TextCandidate(raw=raw_answer, expected_verdict=verdict_of(context.result))
+        candidate = TextCandidate(
+            raw=raw_answer,
+            expected_verdict=verdict_of(context.result),
+            reference_solution=context.reference_solution,
+            student_code=context.code,
+        )
         verdict = self._chain.handle(candidate)
         return verdict, candidate.text if verdict.accepted else None

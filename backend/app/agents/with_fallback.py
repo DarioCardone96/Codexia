@@ -51,8 +51,8 @@ class AgentFeedbackWriter:
     def __init__(self, agent: EvaluatorAgent, fallback: FeedbackWriter, log: InteractionLog):
         self._agent, self._fallback, self._log = agent, fallback, log
 
-    def explain(self, challenge_title: str, challenge_prompt: str, code: str, result: SandboxResult, session_id: str) -> str:
-        explanation = self._agent.run(FeedbackContext(challenge_title, challenge_prompt, code, result), session_id)
+    def explain(self, challenge_title: str, challenge_prompt: str, code: str, result: SandboxResult, session_id: str, reference_solution: str = "") -> str:
+        explanation = self._agent.run(FeedbackContext(challenge_title, challenge_prompt, code, result, reference_solution), session_id)
         if explanation is not None:
             return explanation
         _record_fallback(self._log, session_id, self._agent.role)
