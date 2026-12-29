@@ -111,7 +111,7 @@ button:disabled {
 
 .start {
   max-width: 34rem;
-  margin: 12vh auto 0;
+  margin: min(5vh, 2.5rem) auto 0;
   padding: 0 1.5rem;
 }
 
@@ -127,11 +127,40 @@ button:disabled {
   font-size: 1.2rem;
 }
 
+.start-guide {
+  margin-top: 1rem;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: rgba(30, 27, 46, 0.72);
+}
+
+.start-guide h2 {
+  margin: 0 0 0.45rem;
+  color: var(--accent);
+  font-size: 1.05rem;
+}
+
+.start-guide ol {
+  margin: 0;
+  padding-left: 1.3rem;
+}
+
+.start-guide li + li {
+  margin-top: 0.2rem;
+}
+
+.start-controls {
+  margin: 0.65rem 0 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
 .start form {
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
-  margin-top: 2rem;
+  margin-top: 1.25rem;
 }
 
 input {
@@ -203,7 +232,7 @@ input {
   overflow: hidden;
   background: var(--bg);
   /* every size inside the scene is in "em", so text and boxes grow with the scene */
-  font-size: clamp(10px, min(1.25vw, 2.22vh), 28px);
+  font-size: clamp(12px, min(1.25vw, 2.22vh), 28px);
 }
 
 .room {
@@ -285,7 +314,6 @@ input {
   color: var(--ink);
   border: 0.22em solid var(--ink);
   box-shadow: 0.3em 0.4em 0 rgba(0, 0, 0, 0.35);
-  cursor: pointer;
   /* slightly see-through, so the room stays visible behind; solid again when pointed at or used */
   opacity: 0.82;
   transition: opacity 0.15s;
@@ -318,6 +346,25 @@ input {
 
 .bubble .actions button {
   border-color: var(--ink);
+}
+
+.bubble .bubble-skip {
+  min-height: 2.25em;
+  margin-top: 0.55em;
+  padding: 0.25em 0.7em;
+  border: 1px solid #8a4b12;
+  border-radius: 0.35em;
+  background: transparent;
+  color: #6b3810;
+  font-size: 0.78em;
+}
+
+.bubble .bubble-skip:hover {
+  background: rgba(138, 75, 18, 0.1);
+}
+
+.bubble .bubble-skip:focus-visible {
+  outline-color: #6b3810;
 }
 
 /* what the guardian says: rounded balloon with a tail pointing at its head */
@@ -448,6 +495,56 @@ textarea {
   border-left-color: var(--good);
 }
 
+.result-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin-top: 0.45rem;
+}
+
+.result-mark {
+  display: grid;
+  flex: 0 0 2rem;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border: 2px solid var(--bad);
+  border-radius: 50%;
+  color: var(--bad);
+  font-weight: 800;
+}
+
+.result.passed .result-mark {
+  border-color: var(--good);
+  color: var(--good);
+}
+
+.result-status {
+  margin: 0;
+  color: var(--bad);
+  font-weight: 700;
+}
+
+.result.passed .result-status {
+  color: var(--good);
+}
+
+.result-heading h3 {
+  margin: 0.1rem 0 0;
+  font-size: 1rem;
+}
+
+.result-next {
+  margin: 0.65rem 0 0.3rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: 0.35rem;
+  background: rgba(242, 193, 78, 0.1);
+}
+
+.continue-action {
+  min-height: 44px;
+}
+
 .cases {
   list-style: none;
   margin: 0.3em 0;
@@ -518,6 +615,12 @@ textarea {
   font-weight: 600;
 }
 
+.hud-floor {
+  color: var(--accent);
+  font-weight: 700;
+  white-space: nowrap;
+}
+
 .toast {
   position: absolute;
   left: 50%;
@@ -535,6 +638,127 @@ textarea {
 
   .loader-steps span {
     opacity: 0.7;
+  }
+}
+
+/* ---------- portrait and narrow screens: stack the scene and challenge ---------- */
+
+@media (max-width: 850px), (orientation: portrait) {
+  .screen {
+    position: relative;
+    inset: auto;
+    display: block;
+    min-height: 100vh;
+    min-height: 100svh;
+    overflow: visible;
+  }
+
+  .stage {
+    width: 100%;
+    min-height: 100vh;
+    min-height: 100svh;
+    aspect-ratio: auto;
+    overflow: visible;
+    font-size: clamp(15px, 4vw, 17px);
+  }
+
+  .room {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+  }
+
+  .bubble {
+    position: relative;
+    inset: auto !important;
+    width: auto;
+    max-height: none;
+    overflow: visible;
+    margin: 0.75rem 0.75rem 0;
+    opacity: 1;
+  }
+
+  .bubble.speech > p:not(.sr-only) {
+    max-height: none;
+    overflow: visible;
+  }
+
+  .bubble.speech::before,
+  .bubble.speech::after {
+    display: none;
+  }
+
+  .panel {
+    position: relative;
+    inset: auto;
+    width: auto;
+    max-height: none;
+    margin: 0.75rem;
+    padding: 1rem;
+    overflow: visible;
+  }
+
+  textarea {
+    flex: none;
+    min-height: 14rem;
+    font-size: 1rem;
+    resize: vertical;
+  }
+
+  .actions button,
+  .bubble .bubble-skip,
+  .hud button.link {
+    min-height: 44px;
+  }
+
+  .hud {
+    position: relative;
+    left: auto;
+    bottom: auto;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 0.75rem;
+    width: auto;
+    margin: 0.75rem;
+    padding: 0.65rem 0.8rem;
+    border-radius: 0.9rem;
+    font-size: 0.9rem;
+  }
+
+  .hud-room {
+    flex: 1 1 100%;
+  }
+
+  .toast {
+    position: fixed;
+    z-index: 10;
+    left: 1rem;
+    right: 1rem;
+    top: max(1rem, env(safe-area-inset-top));
+    transform: none;
+  }
+
+  .start {
+    margin: max(1.5rem, 6vh) auto 2rem;
+    padding: 0 1rem;
+  }
+
+  .start h1 {
+    font-size: clamp(2.2rem, 9vw, 2.6rem);
+  }
+
+  .start form {
+    margin-top: 1.5rem;
+  }
+
+  .start form button {
+    min-height: 44px;
+  }
+
+  .teacher {
+    padding: 1rem;
   }
 }
 
@@ -561,6 +785,160 @@ a {
 .teacher h1 {
   margin: 0;
   color: var(--accent);
+}
+
+.teacher-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.8rem;
+  margin: 1.2rem 0;
+}
+
+.teacher-metric {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  padding: 0.8rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  background: var(--panel);
+}
+
+.teacher-metric span {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.teacher-metric strong {
+  color: var(--accent);
+  font-size: 1.7rem;
+  line-height: 1.2;
+}
+
+.teacher-metric strong small {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.teacher-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  margin: 1rem 0 0.5rem;
+}
+
+.teacher-tools label {
+  margin: 0;
+}
+
+.teacher-tools input {
+  width: min(100%, 24rem);
+}
+
+.progress-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin: 0.6rem 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.progress-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.legend-swatch {
+  display: inline-block;
+  width: 0.85rem;
+  height: 0.85rem;
+  border: 2px solid var(--border);
+  border-radius: 50%;
+}
+
+.legend-swatch.started {
+  border-color: var(--accent);
+}
+
+.legend-swatch.solved {
+  border-color: var(--good);
+  background: var(--good);
+}
+
+.teacher-desktop {
+  display: block;
+}
+
+.teacher-cards {
+  display: none;
+}
+
+.learner-card {
+  min-width: 0;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.8rem;
+  background: var(--panel);
+}
+
+.learner-card-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.learner-card-heading h2 {
+  overflow-wrap: anywhere;
+  margin: 0 0 0.25rem;
+  font-size: 1.1rem;
+}
+
+.learner-status {
+  display: inline-block;
+  padding: 0.12rem 0.5rem;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  color: var(--accent);
+  font-size: 0.78rem;
+}
+
+.learner-status.completed {
+  border-color: var(--good);
+  color: var(--good);
+}
+
+.learner-card-progress {
+  margin-top: 0.9rem;
+}
+
+.card-label {
+  display: block;
+  margin-bottom: 0.25rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.learner-card-time {
+  margin: 0.8rem 0 0;
+}
+
+.learner-card-detail {
+  margin-top: 0.9rem;
+  padding-top: 0.7rem;
+  border-top: 1px solid var(--border);
+}
+
+.empty-state {
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 1px dashed var(--border);
+  border-radius: 0.6rem;
+  color: var(--muted);
 }
 
 .table-scroll {
@@ -631,6 +1009,63 @@ a {
 
 .teacher tr.fallback td {
   color: var(--accent);
+}
+
+@media (max-width: 850px) {
+  .teacher-summary {
+    gap: 0.45rem;
+  }
+
+  .teacher-metric {
+    min-height: 4.6rem;
+    padding: 0.6rem;
+  }
+
+  .teacher-metric span {
+    font-size: 0.72rem;
+  }
+
+  .teacher-metric strong {
+    font-size: 1.35rem;
+  }
+
+  .teacher-tools {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 0.35rem;
+  }
+
+  .teacher-tools input {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .progress-legend {
+    gap: 0.4rem 0.75rem;
+    font-size: 0.78rem;
+  }
+
+  .teacher .teacher-desktop {
+    display: none;
+  }
+
+  .teacher .teacher-cards {
+    display: grid;
+    gap: 0.75rem;
+  }
+
+  .learner-card {
+    padding: 0.85rem;
+  }
+
+  .learner-card-heading .link {
+    min-height: 44px;
+    flex: 0 0 auto;
+  }
+
+  .teacher header .actions button {
+    min-height: 44px;
+  }
 }
 
 .floors {

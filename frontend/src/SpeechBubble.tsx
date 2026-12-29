@@ -1,7 +1,7 @@
 // Comic-style balloon placed inside the scene. Two looks:
 //  - "speech": a balloon with a tail, used when the guardian talks
 //  - "caption": a narration box, used for the Game Master's story
-// The text appears one letter at a time; a click shows it all at once.
+// The text appears one letter at a time; a button can reveal it all at once.
 
 import { CSSProperties, ReactNode, useEffect, useState } from "react";
 
@@ -38,16 +38,26 @@ export default function SpeechBubble({ speaker, text, variant, style, children }
   const typing = shown < text.length;
 
   return (
-    <div className={`bubble ${variant}`} style={style} onClick={() => setShown(text.length)}>
+    <div className={`bubble ${variant}`} style={style}>
       <span className="speaker">{speaker}</span>
       {/* Screen readers get the full sentence at once, not letter by letter. */}
       <p className="sr-only" aria-live="polite">
         {speaker}: {text}
       </p>
-      <p aria-hidden="true">
+      <p id="bubble-dialogue" aria-hidden="true">
         {text.slice(0, shown)}
         {typing ? <span className="caret">▌</span> : null}
       </p>
+      {typing && (
+        <button
+          type="button"
+          className="bubble-skip"
+          aria-controls="bubble-dialogue"
+          onClick={() => setShown(text.length)}
+        >
+          Mostra tutto
+        </button>
+      )}
       {!typing && children && <div className="actions">{children}</div>}
     </div>
   );

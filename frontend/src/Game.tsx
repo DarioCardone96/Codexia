@@ -135,7 +135,7 @@ export default function Game({ session, look, onChange, onLeave }: Props) {
         speaker: "Guardiano",
         text: (submission.feedback ?? "") + (solved ? " La porta è aperta: puoi salire." : ""),
         actions: submission.next_action && (
-          <button disabled={busy} onClick={goOn}>
+          <button className="continue-action" disabled={busy} onClick={goOn}>
             {CONTINUE_LABEL[submission.next_action]}
           </button>
         ),
@@ -257,9 +257,18 @@ export default function Game({ session, look, onChange, onLeave }: Props) {
 
                 {submission && state === "ShowingFeedback" && submission.total_count > 0 && (
                   <div className={`result ${submission.passed ? "passed" : "failed"}`} aria-live="polite">
-                    <h3>
-                      Test superati: {submission.passed_count} su {submission.total_count}
-                    </h3>
+                    <div className="result-heading">
+                      <span className="result-mark" aria-hidden="true">{submission.passed ? "✓" : "!"}</span>
+                      <div>
+                        <p className="result-status">{submission.passed ? "Sfida superata" : "C'è ancora da provare"}</p>
+                        <h3>Test superati: {submission.passed_count} su {submission.total_count}</h3>
+                      </div>
+                    </div>
+                    {submission.next_action && (
+                      <p className="result-next">
+                        <strong>Prossimo passo:</strong> {CONTINUE_LABEL[submission.next_action]}
+                      </p>
+                    )}
                     <ul className="cases">
                       {submission.cases.map((testCase) => (
                         <li key={testCase.name} className={testCase.outcome}>
@@ -291,6 +300,9 @@ export default function Game({ session, look, onChange, onLeave }: Props) {
               </li>
             ))}
           </ol>
+          <span className="hud-floor">
+            Piano {floorNumber} di {session.objectives_total}
+          </span>
           <span className="hud-room">
             {roomName} · {session.learner_name}
           </span>

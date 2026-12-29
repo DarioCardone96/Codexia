@@ -1,5 +1,5 @@
-// Teacher view: who is playing, how far they got, and how each piece of content was produced.
-// Read-only. It asks for the teacher key and sends it with every request.
+// Teacher view: learner progress and traceability of AI-generated content.
+// Read-only. The teacher key is kept in session storage and sent with each request.
 
 import { FormEvent, Fragment, useCallback, useEffect, useState } from "react";
 import { ApiError, LearnerDetail, LearnerSummary, ObjectiveProgress, teacherApi } from "./api";
@@ -28,11 +28,15 @@ function time(iso: string): string {
 /** Five marks, one per floor: solved, in progress, not started. */
 function Floors({ objectives }: { objectives: ObjectiveProgress[] }) {
   return (
-    <ol className="floors">
+    <ol className="floors" aria-label="Progressi dei piani della Torre">
       {objectives.map((progress, index) => {
         const status = progress.solved ? "superato" : progress.challenges_seen > 0 ? "in corso" : "non iniziato";
         return (
-          <li key={progress.objective_id} className={progress.solved ? "solved" : progress.challenges_seen > 0 ? "started" : ""} title={`${progress.title}: ${status}`}>
+          <li
+            key={progress.objective_id}
+            className={progress.solved ? "solved" : progress.challenges_seen > 0 ? "started" : ""}
+            title={`${progress.title}: ${status}`}
+          >
             {index + 1}
             <span className="sr-only">
               {" "}
@@ -86,12 +90,23 @@ function Detail({ detail }: { detail: LearnerDetail }) {
   );
 }
 
+function ProgressLegend() {
+  return (
+    <div className="progress-legend" aria-label="Legenda dello stato dei piani">
+      <span><i className="legend-swatch solved" aria-hidden="true" />Superato</span>
+      <span><i className="legend-swatch started" aria-hidden="true" />In corso</span>
+      <span><i className="legend-swatch" aria-hidden="true" />Non iniziato</span>
+    </div>
+  );
+}
+
 export default function Teacher() {
   const [key, setKey] = useState(() => sessionStorage.getItem(SAVED_KEY) ?? "");
   const [typed, setTyped] = useState("");
   const [learners, setLearners] = useState<LearnerSummary[] | null>(null);
   const [open, setOpen] = useState<LearnerDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
 
   const load = useCallback(async (teacherKey: string) => {
     setError(null);
@@ -155,6 +170,11 @@ export default function Teacher() {
     );
   }
 
+  const activeGames = learners.filter((learner) => learner.state !== "Completed").length;
+  const completedFloors = learners.reduce((sum, learner) => sum + learner.objectives.filter((objective) => objective.solved).length, 0);
+  const totalFloors = learners.reduce((sum, learner) => sum + learner.objectives.length, 0);
+  const matchingLearners = learners.filter((learner) => learner.learner_name.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase()));
+
   return (
     <main className="teacher">
       <header>
@@ -171,47 +191,127 @@ export default function Teacher() {
           {error}
         </p>
       )}
+
+      <section className="teacher-summary" aria-label="Riepilogo delle partite">
+        <article className="teacher-metric">
+          <span>Partite registrate</span>
+          <strong>{learners.length}</strong>
+        </article>
+        <article className="teacher-metric">
+          <span>In corso</span>
+          <strong>{activeGames}</strong>
+        </article>
+        <article className="teacher-metric">
+          <span>Piani superati</span>
+          <strong>{completedFloors}<small> / {totalFloors}</small></strong>
+        </article>
+      </section>
+
       {learners.length === 0 ? (
-        <p>Nessuna partita ancora.</p>
+        <p className="empty-state">Nessuna partita ancora.</p>
       ) : (
-        <div className="table-scroll">
-          <table>
-            <caption className="sr-only">Progressi degli studenti, una riga per partita</caption>
-            <thead>
-              <tr>
-                <th>Studente</th>
-                <th>Piani della torre</th>
-                <th>Ultima attività</th>
-                <th></th>
-              </tr>
-            </thead>
-            <tbody>
-              {learners.map((learner) => (
-                <Fragment key={learner.session_id}>
-                  <tr>
-                    <th scope="row">{learner.learner_name}</th>
-                    <td>
-                      <Floors objectives={learner.objectives} />
-                    </td>
-                    <td>{time(learner.updated_at)}</td>
-                    <td>
-                      <button className="link" aria-expanded={open?.session_id === learner.session_id} onClick={() => toggle(learner.session_id)}>
-                        {open?.session_id === learner.session_id ? "Chiudi" : "Dettaglio"}
-                      </button>
-                    </td>
-                  </tr>
-                  {open?.session_id === learner.session_id && (
-                    <tr className="detail-row">
-                      <td colSpan={4}>
-                        <Detail detail={open} />
-                      </td>
-                    </tr>
-                  )}
-                </Fragment>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <>
+          <div className="teacher-tools">
+            <label htmlFor="learner-search">Cerca studente</label>
+            <input
+              id="learner-search"
+              type="search"
+              value={search}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setOpen(null);
+              }}
+              placeholder="Scrivi un nome"
+            />
+          </div>
+          <ProgressLegend />
+
+          {matchingLearners.length === 0 ? (
+            <p className="empty-state">Nessuna partita corrisponde a «{search}».</p>
+          ) : (
+            <>
+              <div className="teacher-desktop">
+                <div className="table-scroll">
+                  <table>
+                    <caption className="sr-only">Progressi degli studenti, una riga per partita</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">Studente</th>
+                        <th scope="col">Piani della torre</th>
+                        <th scope="col">Ultima attività</th>
+                        <th scope="col" className="sr-only">Azioni</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {matchingLearners.map((learner) => (
+                        <Fragment key={learner.session_id}>
+                          <tr>
+                            <th scope="row">{learner.learner_name}</th>
+                            <td><Floors objectives={learner.objectives} /></td>
+                            <td><time dateTime={learner.updated_at}>{time(learner.updated_at)}</time></td>
+                            <td>
+                              <button
+                                className="link"
+                                aria-expanded={open?.session_id === learner.session_id}
+                                aria-controls={`desktop-detail-${learner.session_id}`}
+                                onClick={() => void toggle(learner.session_id)}
+                              >
+                                {open?.session_id === learner.session_id ? "Chiudi" : "Dettaglio"}
+                              </button>
+                            </td>
+                          </tr>
+                          {open?.session_id === learner.session_id && (
+                            <tr className="detail-row" id={`desktop-detail-${learner.session_id}`}>
+                              <td colSpan={4}><Detail detail={open} /></td>
+                            </tr>
+                          )}
+                        </Fragment>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div className="teacher-cards" aria-label="Progressi delle partite">
+                {matchingLearners.map((learner) => {
+                  const expanded = open?.session_id === learner.session_id;
+                  const status = learner.state === "Completed" ? "Completata" : "In corso";
+                  return (
+                    <article className="learner-card" key={learner.session_id}>
+                      <div className="learner-card-heading">
+                        <div>
+                          <h2>{learner.learner_name}</h2>
+                          <span className={`learner-status ${learner.state === "Completed" ? "completed" : "active"}`}>{status}</span>
+                        </div>
+                        <button
+                          className="link"
+                          aria-expanded={expanded}
+                          aria-controls={`mobile-detail-${learner.session_id}`}
+                          onClick={() => void toggle(learner.session_id)}
+                        >
+                          {expanded ? "Chiudi" : "Dettaglio"}
+                        </button>
+                      </div>
+                      <div className="learner-card-progress">
+                        <span className="card-label">Piani della Torre</span>
+                        <Floors objectives={learner.objectives} />
+                      </div>
+                      <p className="learner-card-time">
+                        <span className="card-label">Ultima attività</span>
+                        <time dateTime={learner.updated_at}>{time(learner.updated_at)}</time>
+                      </p>
+                      {expanded && (
+                        <div className="learner-card-detail" id={`mobile-detail-${learner.session_id}`}>
+                          <Detail detail={open} />
+                        </div>
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </>
       )}
     </main>
   );

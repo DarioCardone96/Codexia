@@ -69,6 +69,17 @@ export default function App() {
         Cinque piani, cinque argomenti di Python. A ogni piano una sfida di programmazione: scrivi il codice, i test
         decidono se la porta si apre.
       </p>
+      <section className="start-guide" aria-labelledby="start-guide-title">
+        <h2 id="start-guide-title">Come si gioca</h2>
+        <ol>
+          <li>Esplora la stanza e incontra il guardiano.</li>
+          <li>Risolvi una sfida di Python per aprire la porta.</li>
+          <li>Usa test e indizi per capire cosa migliorare.</li>
+        </ol>
+        <p className="start-controls">
+          <strong>Comandi:</strong> frecce o WASD per muoverti; Spazio, Invio o E per interagire. Puoi usare anche i pulsanti nei dialoghi.
+        </p>
+      </section>
       {loading ? (
         <p role="status">Caricamento…</p>
       ) : (
@@ -84,7 +95,6 @@ export default function App() {
             }}
             maxLength={40}
             placeholder="Il tuo soprannome"
-            autoFocus
             required
           />
           <HeroPicker
