@@ -261,7 +261,7 @@ non è una copia dell'esempio mostrato al modello; (5) *verifica*: la soluzione 
 i test nella sandbox e i test falliscono con codice vuoto.
 
 Per i **testi** (storia e spiegazioni): schema, coerenza con l'esito dei test, sicurezza, adeguatezza
-didattica.
+didattica. Per le spiegazioni, un ultimo controllo scarta quelle che riportano una riga della soluzione di riferimento non già scritta dallo studente.
 
 ### 5.5 Sandbox
 
@@ -293,7 +293,7 @@ sono state generate dall'AI o prese dalla riserva e quali controlli hanno scarta
 
 ### 6.1 Test automatici
 
-97 test pytest, tutti superati, eseguiti senza LLM e senza Docker grazie al provider finto e a una
+100 test pytest, tutti superati, eseguiti senza LLM e senza Docker grazie al provider finto e a una
 sandbox simulata. Coprono: macchina a stati, strategie di adattamento, orchestratore (compresi
 idempotenza e ripresa dopo un'interruzione), API, guardrail, agenti (rigenerazione e fallback),
 resilienza, eventi, progressi e vista docente.
@@ -360,7 +360,7 @@ Dopo queste misure è stato aggiunto un controllo contro la copia dell'esempio d
   dell'host. È semplice, ma dà al backend un potere ampio sulla macchina: in produzione andrebbe sostituito con un runner dedicato.
 - **Test e codice dello studente** girano nello stesso container: un codice malevolo potrebbe tentare di alterare l'esito.
 - **Qualità dell'italiano** dei testi generati: buona ma non perfetta.
-- **L'Evaluator** a volte suggerisce una riga risolutiva: il controllo attuale blocca solo blocchi di codice interi.
+- **L'Evaluator** può ancora suggerire la soluzione riformulandola: il controllo riconosce solo righe quasi identiche (spazi a parte) di almeno 10 caratteri.
 - **Vista docente** protetta da una sola chiave condivisa, senza utenti distinti.
 - **Nessuna prova con studenti reali**: l'efficacia didattica non è stata misurata.
 
