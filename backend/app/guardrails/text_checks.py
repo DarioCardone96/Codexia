@@ -13,6 +13,8 @@ class TextCandidate:
     expected_verdict: str | None = None  # for the Evaluator: what the tests really said ("passed" / "failed")
     text: str = ""  # filled in by the schema check
     declared_verdict: str | None = None
+    reference_solution: str = ""  # only used by the checks, never sent to the model
+    student_code: str = ""
 
 
 class TextSchemaCheck(Check):
@@ -78,6 +80,32 @@ class TextPedagogyCheck(Check):
         return problems
 
 
+# Shorter lines ("else:", "return x") are too common to count as giving the solution away.
+MIN_SOLUTION_LINE = 10
+
+
+def _without_spaces(code: str) -> str:
+    return "".join(code.split())
+
+
+class SolutionLineCheck(Check):
+    """5. No single line of the reference solution, unless the learner already wrote it."""
+
+    name = "solution_line"
+
+    def inspect(self, candidate: TextCandidate) -> list[str]:
+        text = _without_spaces(candidate.text)
+        written = {_without_spaces(line) for line in candidate.student_code.splitlines()}
+        for line in candidate.reference_solution.splitlines():
+            line = line.strip()
+            if len(line) < MIN_SOLUTION_LINE or line.startswith(("def ", "#")):
+                continue
+            compact = _without_spaces(line)
+            if compact in text and compact not in written:
+                return ["the text must not contain a line of the solution: explain it in words"]
+        return []
+
+
 def narrative_chain() -> Check:
     return build_chain(TextSchemaCheck("narrative"), TextSafetyCheck(), TextPedagogyCheck(min_length=80, max_length=700))
 
@@ -88,4 +116,5 @@ def feedback_chain() -> Check:
         VerdictConsistencyCheck(),
         TextSafetyCheck(),
         TextPedagogyCheck(min_length=40, max_length=800),
+        SolutionLineCheck(),
     )
