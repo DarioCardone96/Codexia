@@ -84,9 +84,11 @@ export default function Game({ session, look, onChange, onLeave }: Props) {
   const goOn = useCallback(() => act(() => api.continueSession(session.id)), [act, session.id]);
 
   // What the room reports: the player talked to the guardian, or walked through the open door.
+  // Talking always moves the game on: it opens the challenge, retries after a failure,
+  // or climbs to the next floor when the challenge is solved.
   function handleTalk() {
     if (state === "AwaitingSubmission" && challenge) setTalkedTo(challenge.id);
-    else if (state === "ShowingFeedback" && !solved && !busy) goOn();
+    else if (state === "ShowingFeedback" && !busy) goOn();
   }
   function handleEnterDoor() {
     if (solved && !busy) goOn();

@@ -573,23 +573,40 @@ export default function TowerRoom({ floor, mode, attention, onTalk, onEnterDoor,
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const hero = { x: START.x, y: START.y, fromX: START.x, fromY: START.y, direction: "up" as Direction, movingSince: 0, moving: false, left: false };
     const held: Direction[] = []; // keys currently pressed, most recent last
+    let wantsToInteract = false; // Space pressed during a step: handled as soon as the step ends
 
     function facing() {
       const { dx, dy } = DELTA[hero.direction];
       return { x: hero.x + dx, y: hero.y + dy };
     }
 
+    /** The direction to turn to in order to face a tile next to the hero, or null if the tile is not adjacent. */
+    function directionTowards(tile: { x: number; y: number }): Direction | null {
+      const found = (Object.keys(DELTA) as Direction[]).find(
+        (direction) => hero.x + DELTA[direction].dx === tile.x && hero.y + DELTA[direction].dy === tile.y,
+      );
+      return found ?? null;
+    }
+
+    // Space works from any of the four tiles around the guardian: the hero turns to face it.
+    // Once the door is open, it also works in front of the door.
     function interact() {
-      const guardian = guardianTile(live.current.mode);
-      const target = facing();
-      if (!hero.moving && live.current.mode === "guardian" && target.x === guardian.x && target.y === guardian.y) {
-        live.current.onTalk();
+      const { mode } = live.current;
+      if (mode === "thinking" || hero.left) return;
+      if (hero.moving) {
+        wantsToInteract = true;
+        return;
       }
+      const direction = directionTowards(guardianTile(mode)) ?? (mode === "open" ? directionTowards(DOOR) : null);
+      if (!direction) return;
+      hero.direction = direction;
+      live.current.onTalk();
     }
 
     // Listen on the window: clicking a dialogue button can move focus away from the canvas.
     // Keep text editing and native Space/Enter activation of controls untouched.
     function onKeyDown(event: KeyboardEvent) {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
       const target = event.target;
       const isTextEntry =
         target instanceof HTMLElement &&
@@ -606,7 +623,7 @@ export default function TowerRoom({ floor, mode, attention, onTalk, onEnterDoor,
       } else if (event.key === " " || event.key === "Enter" || event.key === "e" || event.key === "E") {
         if (isControl) return;
         event.preventDefault();
-        interact();
+        if (!event.repeat) interact();
       }
     }
     function onKeyUp(event: KeyboardEvent) {
@@ -632,6 +649,10 @@ export default function TowerRoom({ floor, mode, attention, onTalk, onEnterDoor,
         if (hero.x === DOOR.x && hero.y === DOOR.y && !hero.left) {
           hero.left = true; // tell the parent once; the room is replaced when the next floor arrives
           live.current.onEnterDoor();
+        }
+        if (wantsToInteract) {
+          wantsToInteract = false;
+          interact();
         }
       }
       if (!hero.moving && !hero.left && held.length > 0) {
