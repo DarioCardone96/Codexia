@@ -29,6 +29,7 @@ from app.integrations.sandbox.docker_runner import DockerSandboxRunner
 from app.observability.interactions import AgentInteraction
 
 EXERCISE = ("Il doppio", "Scrivi la funzione `raddoppia(numero)` che restituisce il doppio del numero.")
+SOLUTION = "def raddoppia(numero):\n    return numero * 2\n"
 ONE_FAILED = SandboxResult(
     status="completed", passed=1, failed=1, total=2,
     cases=(CaseOutcome("test_zero", "passed", ""), CaseOutcome("test_positivo", "failed", "assert 6 == 8\n +  where 6 = raddoppia(4)")),
@@ -125,7 +126,7 @@ def main() -> None:
         for case_name, code, result in EVALUATOR_CASES:
             name = f"feedback/{case_name}#{run}"
             names["evaluator"].append(name)
-            evaluator.run(FeedbackContext(EXERCISE[0], EXERCISE[1], code, result), name)
+            evaluator.run(FeedbackContext(EXERCISE[0], EXERCISE[1], code, result, SOLUTION), name)
 
     report = {
         "provider": llm.name,

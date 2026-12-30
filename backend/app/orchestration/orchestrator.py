@@ -119,6 +119,7 @@ class GameOrchestrator:
             challenge = uow.challenges.get(submission.challenge_id)
             code, tests = submission.code, challenge.tests
             title, prompt, objective_id = challenge.title, challenge.prompt, challenge.objective_id
+            solution = challenge.reference_solution
             session_id = submission.session_id
             submission.status = "running"
             uow.commit()
@@ -130,7 +131,7 @@ class GameOrchestrator:
             return
 
         # The tests have decided. The feedback writer only explains their outcome.
-        feedback = self._feedback_writer.explain(title, prompt, code, result, session_id)
+        feedback = self._feedback_writer.explain(title, prompt, code, result, session_id, solution)
 
         with self._unit_of_work() as uow:
             submission = uow.submissions.get(submission_id)

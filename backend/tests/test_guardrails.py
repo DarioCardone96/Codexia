@@ -150,3 +150,26 @@ def test_exercise_copied_from_the_prompt_example_is_rejected(sandbox):
     verdict = check(sandbox, **copied)[0]
     assert verdict.failed_check == "pedagogy"
     assert "copy of the example" in verdict.reasons[0]
+
+
+SOLUTION = "def doppio(numero):\n    return numero * 2\n"
+
+
+def feedback_on(explanation, student_code="def doppio(numero):\n    return numero + 2\n"):
+    raw = json.dumps({"verdict": "failed", "explanation": explanation})
+    candidate = TextCandidate(raw=raw, expected_verdict="failed", reference_solution=SOLUTION, student_code=student_code)
+    return feedback_chain().handle(candidate)
+
+
+def test_feedback_revealing_a_solution_line_is_rejected():
+    verdict = feedback_on("Il risultato non torna: prova a scrivere return numero*2 nella funzione.")
+    assert verdict.failed_check == "solution_line"
+
+
+def test_feedback_explaining_in_words_is_accepted():
+    assert feedback_on("Stai sommando due al numero, ma l'esercizio chiede di raddoppiarlo.").accepted
+
+
+def test_quoting_a_line_the_learner_already_wrote_is_accepted():
+    verdict = feedback_on("La riga return numero * 2 è giusta, ma controlla il resto del codice.", student_code=SOLUTION)
+    assert verdict.accepted

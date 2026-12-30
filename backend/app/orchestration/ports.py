@@ -25,7 +25,7 @@ class Storyteller(Protocol):
 
 
 class FeedbackWriter(Protocol):
-    def explain(self, challenge_title: str, challenge_prompt: str, code: str, result: SandboxResult, session_id: str) -> str: ...
+    def explain(self, challenge_title: str, challenge_prompt: str, code: str, result: SandboxResult, session_id: str, reference_solution: str = "") -> str: ...
 
 
 class SandboxError(Exception):
