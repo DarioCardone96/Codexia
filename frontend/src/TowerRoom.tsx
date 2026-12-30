@@ -573,28 +573,54 @@ export default function TowerRoom({ floor, mode, attention, onTalk, onEnterDoor,
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const hero = { x: START.x, y: START.y, fromX: START.x, fromY: START.y, direction: "up" as Direction, movingSince: 0, moving: false, left: false };
     const held: Direction[] = []; // keys currently pressed, most recent last
+    let wantsToInteract = false; // Space pressed during a step: handled as soon as the step ends
 
     function facing() {
       const { dx, dy } = DELTA[hero.direction];
       return { x: hero.x + dx, y: hero.y + dy };
     }
 
+    /** The direction to turn to in order to face a tile next to the hero, or null if the tile is not adjacent. */
+    function directionTowards(tile: { x: number; y: number }): Direction | null {
+      const found = (Object.keys(DELTA) as Direction[]).find(
+        (direction) => hero.x + DELTA[direction].dx === tile.x && hero.y + DELTA[direction].dy === tile.y,
+      );
+      return found ?? null;
+    }
+
+    // Space works from any of the four tiles around the guardian: the hero turns to face it.
+    // Once the door is open, it also works in front of the door.
     function interact() {
-      const guardian = guardianTile(live.current.mode);
-      const target = facing();
-      if (!hero.moving && live.current.mode === "guardian" && target.x === guardian.x && target.y === guardian.y) {
-        live.current.onTalk();
+      const { mode } = live.current;
+      if (mode === "thinking" || hero.left) return;
+      if (hero.moving) {
+        wantsToInteract = true;
+        return;
       }
+      const direction = directionTowards(guardianTile(mode)) ?? (mode === "open" ? directionTowards(DOOR) : null);
+      if (!direction) return;
+      hero.direction = direction;
+      live.current.onTalk();
+    }
+
+    /** True while the player is typing, or is on a button or link that Space and Enter must activate. */
+    function isTyping(target: EventTarget | null, forInteraction: boolean) {
+      if (!(target instanceof HTMLElement)) return false;
+      if (target.isContentEditable || ["TEXTAREA", "INPUT", "SELECT"].includes(target.tagName)) return true;
+      return forInteraction && ["BUTTON", "A"].includes(target.tagName);
     }
 
     function onKeyDown(event: KeyboardEvent) {
+      if (event.ctrlKey || event.metaKey || event.altKey) return;
       const direction = KEYS[event.key];
       if (direction) {
+        if (isTyping(event.target, false)) return;
         event.preventDefault();
         if (!held.includes(direction)) held.push(direction);
       } else if (event.key === " " || event.key === "Enter" || event.key === "e" || event.key === "E") {
+        if (isTyping(event.target, true)) return;
         event.preventDefault();
-        interact();
+        if (!event.repeat) interact();
       }
     }
     function onKeyUp(event: KeyboardEvent) {
@@ -605,9 +631,11 @@ export default function TowerRoom({ floor, mode, attention, onTalk, onEnterDoor,
       held.length = 0;
     }
 
-    canvas.addEventListener("keydown", onKeyDown);
-    canvas.addEventListener("keyup", onKeyUp);
-    canvas.addEventListener("blur", onBlur);
+    // The keys are heard on the whole page, not only on the scene: after a click on a button of a
+    // speech bubble the keyboard focus is no longer on the canvas, and the hero must still answer.
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", onBlur);
     canvas.focus({ preventScroll: true });
 
     let frame = 0;
@@ -621,6 +649,10 @@ export default function TowerRoom({ floor, mode, attention, onTalk, onEnterDoor,
         if (hero.x === DOOR.x && hero.y === DOOR.y && !hero.left) {
           hero.left = true; // tell the parent once; the room is replaced when the next floor arrives
           live.current.onEnterDoor();
+        }
+        if (wantsToInteract) {
+          wantsToInteract = false;
+          interact();
         }
       }
       if (!hero.moving && !hero.left && held.length > 0) {
@@ -669,9 +701,9 @@ export default function TowerRoom({ floor, mode, attention, onTalk, onEnterDoor,
 
     return () => {
       cancelAnimationFrame(frame);
-      canvas.removeEventListener("keydown", onKeyDown);
-      canvas.removeEventListener("keyup", onKeyUp);
-      canvas.removeEventListener("blur", onBlur);
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", onBlur);
     };
   }, []);
 
