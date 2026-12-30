@@ -587,12 +587,24 @@ export default function TowerRoom({ floor, mode, attention, onTalk, onEnterDoor,
       }
     }
 
+    // Listen on the window: clicking a dialogue button can move focus away from the canvas.
+    // Keep text editing and native Space/Enter activation of controls untouched.
     function onKeyDown(event: KeyboardEvent) {
+      const target = event.target;
+      const isTextEntry =
+        target instanceof HTMLElement &&
+        Boolean(target.closest("input, textarea, select, [contenteditable='true']"));
+      if (isTextEntry) return;
+      const isControl =
+        target instanceof HTMLElement &&
+        Boolean(target.closest("button, a, [role='button']"));
+
       const direction = KEYS[event.key];
       if (direction) {
         event.preventDefault();
         if (!held.includes(direction)) held.push(direction);
       } else if (event.key === " " || event.key === "Enter" || event.key === "e" || event.key === "E") {
+        if (isControl) return;
         event.preventDefault();
         interact();
       }
@@ -605,10 +617,9 @@ export default function TowerRoom({ floor, mode, attention, onTalk, onEnterDoor,
       held.length = 0;
     }
 
-    canvas.addEventListener("keydown", onKeyDown);
-    canvas.addEventListener("keyup", onKeyUp);
-    canvas.addEventListener("blur", onBlur);
-    canvas.focus({ preventScroll: true });
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", onBlur);
 
     let frame = 0;
     function tick(time: number) {
@@ -669,9 +680,9 @@ export default function TowerRoom({ floor, mode, attention, onTalk, onEnterDoor,
 
     return () => {
       cancelAnimationFrame(frame);
-      canvas.removeEventListener("keydown", onKeyDown);
-      canvas.removeEventListener("keyup", onKeyUp);
-      canvas.removeEventListener("blur", onBlur);
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", onBlur);
     };
   }, []);
 
