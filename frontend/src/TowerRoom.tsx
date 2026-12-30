@@ -603,22 +603,25 @@ export default function TowerRoom({ floor, mode, attention, onTalk, onEnterDoor,
       live.current.onTalk();
     }
 
-    /** True while the player is typing, or is on a button or link that Space and Enter must activate. */
-    function isTyping(target: EventTarget | null, forInteraction: boolean) {
-      if (!(target instanceof HTMLElement)) return false;
-      if (target.isContentEditable || ["TEXTAREA", "INPUT", "SELECT"].includes(target.tagName)) return true;
-      return forInteraction && ["BUTTON", "A"].includes(target.tagName);
-    }
-
+    // Listen on the window: clicking a dialogue button can move focus away from the canvas.
+    // Keep text editing and native Space/Enter activation of controls untouched.
     function onKeyDown(event: KeyboardEvent) {
       if (event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target;
+      const isTextEntry =
+        target instanceof HTMLElement &&
+        Boolean(target.closest("input, textarea, select, [contenteditable='true']"));
+      if (isTextEntry) return;
+      const isControl =
+        target instanceof HTMLElement &&
+        Boolean(target.closest("button, a, [role='button']"));
+
       const direction = KEYS[event.key];
       if (direction) {
-        if (isTyping(event.target, false)) return;
         event.preventDefault();
         if (!held.includes(direction)) held.push(direction);
       } else if (event.key === " " || event.key === "Enter" || event.key === "e" || event.key === "E") {
-        if (isTyping(event.target, true)) return;
+        if (isControl) return;
         event.preventDefault();
         if (!event.repeat) interact();
       }
@@ -631,12 +634,9 @@ export default function TowerRoom({ floor, mode, attention, onTalk, onEnterDoor,
       held.length = 0;
     }
 
-    // The keys are heard on the whole page, not only on the scene: after a click on a button of a
-    // speech bubble the keyboard focus is no longer on the canvas, and the hero must still answer.
     window.addEventListener("keydown", onKeyDown);
     window.addEventListener("keyup", onKeyUp);
     window.addEventListener("blur", onBlur);
-    canvas.focus({ preventScroll: true });
 
     let frame = 0;
     function tick(time: number) {
